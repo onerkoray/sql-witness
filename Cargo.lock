@@ -809,6 +809,7 @@ dependencies = [
  "anyhow",
  "clap",
  "postgres",
+    "rand",
  "rusqlite",
  "rustls",
  "serde",

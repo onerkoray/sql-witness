@@ -1,5 +1,52 @@
 # SQL Witness · Bir veya daha fazla hücredeki farkı açıklama
 
+## Binlerce kayıtta aday seçimi ve Shapley tahmini · 0.14.0-dev.1
+
+[Raporu indirip tarayıcıda aç](SQL-Witness-Screen.html#lineage) · [SQLite ve PostgreSQL sonuçları](screen-validation.json) · [Test kodu](scripts/screen_test.py)
+
+8.192 satırlı örnekte yeni sorgu, en az bir işaretli kayıt kaldığı sürece toplama 30 ekler. Tek başına hiçbir kaydı çıkarmak bu farkı kapatmaz. İşaretli kayıtlar 1777, 5321 ve 8189'dur. Üçünü birlikte çıkarmak iki sonucu da 8.189 yapar.
+
+Yeni bir dosya kullanarak geliştirme dalının kökünde çalıştır.
+
+~~~powershell
+cargo build --locked --release
+python -c "import sqlite3,pathlib; db=sqlite3.connect('screen.sqlite'); db.executescript(pathlib.Path('examples/screen.sql').read_text()); db.close()"
+.\target\release\sql-witness.exe audit --db screen.sqlite --before examples/screen-before.sql --after examples/screen-after.sql --key id --focus "[1]" --column total --lineage --explain --candidate-pool 8192 --screen-budget 95 --trace-rows 10 --depth 1 --worlds 1 --explain-budget 175 --shapley-samples 1024 --shapley-seed 2026 --shapley-bound 32 --show-keys --html screen.html
+~~~
+
+PostgreSQL için örnek tabloyu boş bir deneme veritabanında kur. [Bağlantı seçeneklerini](POSTGRESQL.md) kullanarak `postgres` komutuna aynı sorguları ve analiz seçeneklerini ver. `--db` ve `--worlds` SQLite'a özgüdür.
+
+### Arama neyi kanıtlar?
+
+1. `--candidate-pool` 1 ile 65.536 arasında bir üst sınırdır. En az `--trace-rows` kadar olmalıdır. Verilmediğinde doğrudan eski kayıt seçimi kullanılır. Havuz, keşfedilen anahtarlardan oluşturulur. Daha büyük tablolarda havuzun dışına düşen kayıtlar sınanmaz.
+2. `--screen-budget` en çok kaç grup deneyi yapılacağını belirler. Varsayılan 127, aralık 3–4.095. Algoritma aday grubunu ikiye böler. Her yarının sorgular arasındaki farkı nasıl değiştirdiğine hem tek başına hem de kardeş grup çıkarılmışken bakar. Önce daha çok hedefi, ardından tamsayı farkını daha fazla etkileyen grupları inceler. Aynı anda birbirini dengeleyen etkiler, kısıt ihlalleri veya düşük bütçe yanıltıcı olabilir.
+3. `lineage.screening` havuz büyüklüğünü, kullanılan grup deneylerini, geçersiz denemeleri ve seçilen kayıt sayısını verir. Kalan en fazla 16 kayıt için küçük kümelerden başlayan açıklama araması yapılır. Örnekte on adayın tüm tekli, ikili ve üçlü kümeleri 175 denemede taranır. **Minimum yalnız seçilen adaylar içinde geçerlidir.** Tarama bütün veri tabanı için en küçük çözümü garanti etmez.
+4. `--shapley-samples` eksik taramada 30–100.000 rastgele sıralama kullanır. `--shapley-seed` varsayılanı 42'dir. Aynı sürüm, aday sırası, veri ve başlangıç değeriyle tekrarlanabilir. Tüm kümeler zaten geçerli ve eksiksiz tarandıysa kesin hesap önceliklidir.
+
+### Tahmin ve güven aralığı
+
+Her sıralamada seçili kayıtlar tek tek dışlanır. Her adımda çıkarılmadan önceki değerden sonraki değer çıkarılır. İki sorgunun katkıları aynı sırada ölçülür. Fark payı için her adımda yeni sorgu katkısından eski sorgu katkısı çıkarılır. Böylece birlikte değişen iki değerin belirsizliği doğrudan fark üzerinden ölçülür. Seçilmeyen tüm girdiler sabit kalır.
+
+Örnekleme, açıklamanın sıralı arama bütçesine ek bir maliyettir. Hesaplanmış alt kümelerin sonuçları tekrar kullanılır. `sampling.additional_masks` eklenen benzersiz deneyleri sayar. Örnekleme minimum çözüm sayısını, sorumluluğu veya taramanın tamamlanma durumunu değiştirmez. Görülmeyen kümelerdeki geçersiz sonuçları dışlayamaz. Gözlenen geçersiz bir küme veya eksik ya da tamsayı olmayan hedef için tahmin yayımlanmaz. `--show-keys` kapalıysa tutarlar gizlenir ve örnekleme yapılmaz.
+
+JSON içinde `attribution=sampled_shapley` ve her kayıt için `estimate.shapley` ile `estimate.gap_share` bulunur. Bunlar ortalama (`mean`), standart hata (`standard_error`) ve %95 aralık (`interval`) içerir.
+
+- Varsayılan normal yaklaşım ortalamaya standart hatanın yaklaşık 1,96 katını ekler ve çıkarır. Gözlenen varyans sıfırsa aralık null döner. Nadir etkileşimlerde veya az örnekte bu aralık güvenilir olmayabilir.
+- Önceden bilinen bir mutlak sınır B varsa `--shapley-bound B` kullan. B, iki sorgunun tek tek marjinal katkılarını ve bu katkıların farkını **tüm olası sıralamalarda** sınırlamalıdır. Örnekte en yüksek değişim 31 olduğu için 32 uygundur. Motor gözlenen bir aşımda işlemi durdurur. n sıralama için Hoeffding yarı genişliği B × √(2 ln(40) / n) olur. Aralık [−B, B] ile kesiştirilir.
+- Her aralık tek bir kaydın tek bir katkısı içindir. Raporun tüm aralıklarının aynı anda doğru olma olasılığını veya aday seçiminde bir kaydın kaçırılma riskini ölçmez.
+
+[Kalibrasyon deneyi](scripts/calibrate.py) dört satışın 24 ekleme sırasından bulunan gerçek değerleri 100 ayrı başlangıç değeri ve deney başına 512 sıralamayla karşılaştırır. Dört kayıt için normal aralıklar sırasıyla 95, 95, 96 ve 96 denemede gerçek değeri içerdi. [Bu ölçüm](shapley-validation.json) örnek veriye özgüdür.
+
+### Yerel yük testini tekrarla
+
+~~~powershell
+python -B scripts/screen_test.py .\target\release\sql-witness.exe
+python -B scripts/screen_test.py .\target\release\sql-witness.exe --wide
+python -B scripts/calibrate.py .\target\release\sql-witness.exe
+~~~
+
+İki denemede de 8.192 satır ve 95 grup sorgusu kullanıldı. On kayıt seçildiğinde 175 sıralı ve 839 ek küme denendi. Bu küçük örnekte tam tarama da benzer maliyettedir. 16 kayıt seçildiğinde 65.535 olasılığın 696'sı sıralı aramada ve 8.868'i katkı tahmininde denendi. Bu sayılara grup sorguları ve ilk çözümün tekrar kontrolü dahil değildir. [Sonuç dosyası](screen-validation.json) her kurulum için tek yerel çalışmanın süresini içerir. Üretim gecikmesini veya kapasiteyi ölçmez.
+
 ## Ortak açıklama · 0.14.0-dev.1
 
 [İki hücreli örnek rapor](SQL-Witness-Joint.html#lineage). Satış raporunda indirim uygulanınca toplam 140'tan 110'a düşüyor. Yeni sorgu 13 numaralı satışı yalnızca tutar en az 30 ise işaretliyor. Tutar 25 olduğu için işaretli satış sayısı 1'den 0'a iniyor.
@@ -81,4 +128,4 @@ Her satış tek başına çıkarıldığında indirim sürer. En büyük satış
 - `examined` denenmiş, `rejected` geçersiz, `space` tüm olası boş olmayan kümelerin sayısıdır. `exhaustive` tümünün denendiğini gösterir. `replayed` ilk çözümün tekrarlandığını belirtir.
 - `minimum_size` en küçük boyuttur. `minimum_count` bu boyutta bulunan çözüm sayısıdır. `ties_complete` o boyuttaki tüm seçeneklerin tarandığını gösterir. `ties_truncated` açıksa yalnızca ilk 100 örnek listelenir.
 - `--show-keys` anahtarları ve değerleri açar. Hassas veride raporu paylaşmadan önce bu seçeneği kaldır. `--counts-only` özet verir. Varsayılan raporda sayılar, sorumluluk ve kayıtlar arası ilişkiler yine görülebilir.
-- `attribution=exact_shapley` için değerler açık olmalı, bütün tarama geçerli olmalı ve başlangıç dahil her iki sonuç her adımda işaretli 64 bit tamsayı olmalıdır. Diğer durumlarda paylar verilmez. Gerekçe `redacted`, `incomplete`, `invalid_subsets`, `non_integer_or_missing` veya `no_sources` olarak bildirilir.
+- `attribution=exact_shapley` için değerler açık olmalı, bütün tarama geçerli olmalı ve başlangıç dahil her iki sonuç her adımda işaretli 64 bit tamsayı olmalıdır. Eksik taramada isteğe bağlı örnekleme kullanılabilir. Pay verilemediyse gerekçe `redacted`, `incomplete`, `invalid_subsets`, `non_integer_or_missing` veya `no_sources` olarak bildirilir.

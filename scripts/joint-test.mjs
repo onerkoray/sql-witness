@@ -22,6 +22,17 @@ try{
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.deepEqual(errors,[]);
  await p.locator('#causes').screenshot({path:'target/joint-'+width+'.png'});
+ await p.goto(pathToFileURL('SQL-Witness-Screen.html').href+'#lineage');
+ assert.match(await p.textContent('#causal-pool'),/8\.192 aday → 10 kayıt/);
+ assert.match(await p.textContent('#causal-sampling'),/%95 Hoeffding/);
+ assert.equal(await p.locator('.uncertainty .track').count(),10);
+ await p.selectOption('#lin-source',{index:1});
+ assert.equal(await p.locator('.uncertainty').count(),1);
+ await p.locator('.causal-record summary').click();
+ assert.match(await p.textContent('.causal-record details'),/Yeni sorgu/);
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.deepEqual(errors,[]);
+ await p.locator('#causes').screenshot({path:'target/screen-'+width+'.png'});
  console.log('PASS',width);
  await p.close();
  }

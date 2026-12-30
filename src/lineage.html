@@ -52,6 +52,12 @@
 .causal-record details{grid-column:1/-1;background:#fff;border-radius:6px;padding:6px 10px}
 .causal-record summary{cursor:pointer;color:#125e55}
 #causes .causal-status{color:#17584b;font-weight:600}
+#causal-pool,#causal-sampling{color:#164e58;line-height:1.55}
+.uncertainty{grid-column:1/-1}
+.uncertainty .track{position:relative;height:16px;background:#e0efeb;border-radius:4px;margin:6px 0}
+.uncertainty .track i{position:absolute;top:6px;height:4px;background:#168174}
+.uncertainty .track b{position:absolute;top:3px;width:10px;height:10px;transform:translateX(-50%);background:#0b524d;border-radius:50%}
+.uncertainty .track em{position:absolute;top:0;width:1px;height:100%;background:#748882}
 @media(max-width:650px){#causes{padding:11px}.causal-record{grid-template-columns:1fr 1fr}#causal-replay article{padding:8px}#causal-replay strong{font-size:16px}}
 </style>
 <h2 id="lin-title">Veri kökeni</h2>
@@ -63,10 +69,13 @@
 <p id="lin-change" role="status"></p>
 <section id="causes" hidden>
 <h3 id="causal-title"></h3>
+<p id="causal-pool" hidden></p>
 <p id="causal-status" class="causal-status"></p>
 <label id="causal-picker">En küçük kümeler<select id="causal-solution"></select></label>
+<p id="causal-members" hidden></p>
 <div id="causal-replay" aria-live="polite"></div>
 <p id="causal-note"></p>
+<p id="causal-sampling" hidden></p>
 <div id="causal-records"></div>
 <p id="causal-method"></p>
 </section>
@@ -103,6 +112,19 @@
    const reports=[first,...(first.additional||[])];
    const e=reports[Number(target.value)]||first;
    get('causes').hidden=false;
+   const pool=info.screening,summary=get('causal-pool');
+   summary.hidden=!pool;
+   if(pool)summary.textContent=pool.pool.toLocaleString('tr-TR')+' aday → '+pool.retained+' kayıt · '+pool.probes+' grup deneyi · '+pool.rejected+' geçersiz.'+
+      (pool.narrowed?' En küçük küme yalnız seçilen kayıtlarda aranır. Havuz dışında veya elenen gruplarda başka çözümler olabilir.':'');
+   const fmt=n=>n.toLocaleString('tr-TR',{maximumSignificantDigits:5});
+   const ci=x=>x.interval?'['+x.interval.map(fmt).join(' … ')+']':'Aralık yok · gözlenen değişkenlik sıfır';
+   const sampling=e.sampling,sampleText=get('causal-sampling');
+   sampleText.hidden=e.attribution!=='sampled_shapley';
+   if(!sampleText.hidden)sampleText.textContent=sampling.permutations.toLocaleString('tr-TR')+' rastgele sıralama · '+sampling.additional_masks+' ek deney · '+
+      (sampling.absolute_bound?'%95 Hoeffding güven aralığı · mutlak katkı sınırı '+fmt(sampling.absolute_bound):'Yaklaşık %95 normal güven aralığı')+
+      '. Nokta tahmini, çizgi aralığı gösterir. Aralık her kayıt için ayrı hesaplanır ve aday seçiminin belirsizliğini kapsamaz.';
+   const extent=Math.max(1,...e.records.flatMap(r=>r.estimate?.gap_share.interval?.map(Math.abs)??[]));
+   const position=x=>(50+47*x/extent)+'%';
    const goal=reports.length>1?reports.length+' hücre için ortak hedefi sağlayan':e.goal==='equalize'?'Farkı kapatan':'Farkı ortaya çıkaran';
    const statuses={budget_exhausted:'Arama bütçesi doldu. En küçük küme bilinmiyor.',no_sources:'Sınanabilir kayıt bulunamadı.',no_solution:'Seçilen kayıtlarla geçerli bir çözüm bulunamadı.'};
    get('causal-title').textContent=e.minimum_size?goal+' en küçük küme · '+e.minimum_size+' kayıt':statuses[e.status];
@@ -118,6 +140,9 @@
    function replay(){
      const root=get('causal-replay');
      root.replaceChildren();
+     const selected=e.solutions[picker.value],members=get('causal-members');
+     members.hidden=!selected||picker.selectedOptions[0].textContent.length<34;
+     members.textContent=selected?names(selected.sources):'';
      reports.forEach((report,j)=>{
        const sol=report.solutions[picker.value];
        if(!sol)return;
@@ -145,12 +170,27 @@
      field('Kaynak',describe(r.source));
      field('Tek başına Δ · ilk / yeni',!r.direct?'Geçersiz':r.direct.delta?.map(signed).join(' / ')??'Gizli');
      field('Sorumluluk',r.responsibility??'Belirsiz');
-     field('Fark payı',signed(r.gap_share));
-     if(r.contingency||r.shapley){
+     const stat=r.estimate?.gap_share;
+     if(stat){
+       field('Tahmini fark payı','≈ '+fmt(stat.mean));
+       const plot=node(row,'div',undefined,'uncertainty');
+       node(plot,'span','%95 · '+ci(stat)+' · Standart hata '+fmt(stat.standard_error));
+       if(stat.interval){
+         const track=node(plot,'div',undefined,'track');
+         track.setAttribute('aria-hidden','true');
+         node(track,'em').style.left='50%';
+         const band=node(track,'i');
+         band.style.left=position(stat.interval[0]);
+         band.style.right=position(-stat.interval[1]);
+         node(track,'b').style.left=position(stat.mean);
+       }
+     }else field('Fark payı',signed(r.gap_share));
+     if(r.contingency||r.shapley||stat){
        const more=node(row,'details');
        node(more,'summary','Hesabı incele');
        if(r.contingency)node(more,'p',r.contingency.length?'Bu kaydın belirleyici olması için önce çıkarılanlar · '+names(r.contingency):'Bu kayıt tek başına belirleyici.');
        if(r.shapley)node(more,'p','Shapley katkıları · İlk '+r.shapley[0]+' / yeni '+r.shapley[1]);
+         if(stat)r.estimate.shapley.forEach((x,i)=>node(more,'p',(i?'Yeni':'İlk')+' sorgu · '+fmt(x.mean)+' · %95 '+ci(x)));
      }
    }
    const notes={exact_shapley:'Fark payı, tüm sıralamalardaki ortalama katkının iki sorgu arasındaki farkıdır. Kesirler tam değeri gösterir.',incomplete:'Tüm alt kümeler tamamlanmadığı için fark payları hesaplanmadı.',invalid_subsets:'Geçersiz alt kümeler nedeniyle fark payları hesaplanmadı.',non_integer_or_missing:'Bazı sonuçlar eksik veya tamsayı olmadığı için fark payları hesaplanmadı.',redacted:'Tutarları görmek için --show-keys gerekir.'};

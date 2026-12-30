@@ -4,6 +4,7 @@ import qualification
 import scale
 import effects_test
 import causal_test
+import screen_test
 from focus_test import FLAGS, validate
 import json
 import os
@@ -72,7 +73,7 @@ def exercise(exe, bindir, openssl, folder, docker):
         before.write_text(a, encoding="utf-8")
         after.write_text(b, encoding="utf-8")
         p = subprocess.run([*base, *(["--ca", ca] if trusted else []), *flags],
-                           capture_output=True, env=auth, timeout=15)
+                           capture_output=True, env=auth, timeout=90 if "--candidate-pool" in flags else 15)
         assert reader.encode() not in p.stdout + p.stderr
         assert p.returncode == code, (p.returncode, code, p.stderr.decode(errors="replace"))
         if code == 2:
@@ -160,6 +161,26 @@ def exercise(exe, bindir, openssl, folder, docker):
         effects_summary = effects_test.exercise(run,folder,True,args.example_report)
         admin_query(example("causes.sql")+" GRANT SELECT ON sales TO witness_reader;")
         causal = causal_test.exercise(run,folder,True,args.example_report,ROOT/"examples")
+        admin_query(example("screen.sql")+" GRANT SELECT ON public.ledger TO witness_reader;")
+        screening = screen_test.exercise(run,folder/"screen.html")
+        assert admin_query("SELECT count(*) FROM public.ledger")=="8192"
+        # A composite key must be excluded as a tuple, never as a product
+        # of independent key lists. Both columns have repeated values.
+        admin_query("""
+            CREATE TABLE parts(batch int, code text, marked int, PRIMARY KEY(batch,code));
+            INSERT INTO parts SELECT n,s,CASE WHEN n=4 AND s='b' THEN 1 ELSE 0 END
+                FROM generate_series(1,4) n CROSS JOIN (VALUES ('a'),('b')) x(s);
+            GRANT SELECT ON parts TO witness_reader;
+        """)
+        key_trial=run("SELECT 1 id, COUNT(*) total FROM parts",
+                      "SELECT 1 id, COUNT(*)+COALESCE(SUM(marked),0) total FROM parts",
+                      "--key","id","--lineage","--explain","--focus","[1]","--column","total",
+                      "--trace-rows","1","--candidate-pool","8","--screen-budget","15","--show-keys")["lineage"]
+        assert key_trial["sources"][0]["id"]==[4,"b"]
+        assert key_trial["explanation"]["minimum_size"]==1
+        assert key_trial["explanation"]["solutions"][0]["delta"]==["-1","-2"]
+        if args.example_report:
+            (ROOT/"SQL-Witness-Screen-Postgres.html").write_bytes((folder/"screen.html").read_bytes())
         assert admin_query("SELECT sum(amount) FROM sales")=="140"
         assert admin_query(checksum)==original_values
         for op,expected in [("INTERSECT ALL",1),("EXCEPT ALL",0)]:
@@ -354,7 +375,7 @@ def exercise(exe, bindir, openssl, folder, docker):
                 "recursive_cte": True, "grouped_window": True, "recursive_cycle": True,
                 "partition_filter": True,
                 "record_effects": effects_summary["affected_cells"], "correlated": True, "set_operations":True,
-                "causal": causal,
+                "causal": causal, "screening": screening,
                 "stage_rows": 10005, "multistage": True, "focus_only": True, "record_exclusion": True, "focus_rows": 100003, "window_union": True, "expression_paths": True, "column_lineage": True, "empty_type_check": True, "partial_output_rejected": True}
     finally:
         if container:

@@ -46,6 +46,7 @@ jobs:
           python3 -B scripts/qualification.py "$exe"
           python3 -B scripts/effects_test.py "$exe"
           python3 -B scripts/causal_test.py "$exe"
+          python3 -B scripts/screen_test.py "$exe"
       - name: Test PostgreSQL snapshots, TLS and disconnects
         if: runner.os == 'Linux'
         shell: bash

@@ -81,7 +81,8 @@ for src, dest in reports+[("scale-sqlite.json","scale-sqlite.json"), ("scale-pos
     if (root / src).read_bytes() != (root / "web" / dest).read_bytes():
         raise SystemExit(f"Stale site asset {dest}")
 common = ["LICENSE", "SQL-Witness-Tree.html", "SQL-Witness-Tree-Postgres.html", "load-sqlite.json", "load-postgres.json", "PERFORMANS.md", "SQL-Witness-Stages-Postgres.html", "stages-validation.json", "SQL-Witness-Postgres.html", "SQL-Witness-Focus.html", "focus-validation.json", "SQL-Witness-Window.html", "SQL-Witness-Lineage.html", "VERI-KOKENI.md", "lineage-validation.json", "POSTGRESQL.md", "postgres-validation.json", "SQL-Witness-Audit.html", "AUDIT.md", "benchmark.json", "KARSILASTIRMA.md", "README.md", "FAZLAR.md", "validation.json", "SQL-Witness-Demo.html", "examples"]
-common.extend(["NEDENSELLIK.md","SQL-Witness-Joint.html","scale-sqlite.json", "scale-postgres.json"])
+common.extend(["NEDENSELLIK.md","SQL-Witness-Joint.html","SQL-Witness-Screen.html","screen-validation.json",
+               "shapley-validation.json","scale-sqlite.json", "scale-postgres.json"])
 common.extend(src for src,_ in reports)
 source = common + ["vercel.json", ".vercelignore", ".gitattributes", "src", "tests", ".github", "scripts", ".gitignore", "web", "Cargo.lock", "Cargo.toml",
                    "build-windows.ps1", "verify.py", "benchmark.py", "katkilar.py", "test_katkilar.py", "package.json", "package-lock.json"]

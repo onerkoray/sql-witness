@@ -8,6 +8,8 @@ use serde_json::{Value as Json, json};
 use std::collections::{BTreeMap, BTreeSet};
 #[path = "causal.rs"]
 mod causal;
+#[path = "screen.rs"]
+mod screen;
 
 #[derive(clap::Args)]
 pub(crate) struct Selection {
@@ -38,8 +40,31 @@ pub(crate) struct Selection {
     /// Açıklama için en çok kaç boş olmayan alt küme incelensin (varsayılan 255)
     #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(1..=65535))]
     pub(crate) explain_budget: Option<u32>,
+    /// Grup deneylerinden önce toplanacak kaynak adayı sayısı (1–65536)
+    #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(1..=65536))]
+    candidate_pool: Option<u32>,
+    /// Kaynak grubu deneylerinin üst sınırı (varsayılan 127)
+    #[arg(long,requires="candidate_pool",value_parser=clap::value_parser!(u32).range(3..=4095))]
+    screen_budget: Option<u32>,
+    /// Eksik taramada yaklaşık Shapley için bağımsız sıralama sayısı (30–100000)
+    #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(30..=100000))]
+    shapley_samples: Option<u32>,
+    /// Tekrarlanabilir örnekleme için başlangıç değeri
+    #[arg(long, requires = "shapley_samples")]
+    shapley_seed: Option<u64>,
+    /// Her katkının mutlak üst sınırı. Verilirse Hoeffding aralığı kullanılır
+    #[arg(long,requires="shapley_samples",value_parser=clap::value_parser!(u64).range(1..))]
+    shapley_bound: Option<u64>,
 }
 impl Selection {
+    pub(crate) fn pool(&self, trace: u32) -> Result<usize> {
+        let cap = self.candidate_pool.unwrap_or(trace);
+        ensure!(
+            cap >= trace,
+            "--candidate-pool en az --trace-rows kadar olmalı"
+        );
+        Ok(cap as usize)
+    }
     pub(crate) fn targets(&self) -> Vec<&str> {
         self.column
             .iter()
@@ -233,6 +258,12 @@ impl Discovery {
 }
 #[derive(Serialize)]
 pub(crate) struct Lineage {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    screening: Option<screen::Report>,
+    #[serde(skip)]
+    screen_budget: usize,
+    #[serde(skip)]
+    sampling: Option<causal::Sampling>,
     #[serde(skip)]
     studies: Vec<causal::Study>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -416,6 +447,16 @@ impl Lineage {
                 vec![]
             },
             explanation: None,
+            screening: None,
+            screen_budget: cfg.screen_budget.unwrap_or(127) as usize,
+            sampling: cfg
+                .shapley_samples
+                .filter(|_| show)
+                .map(|samples| causal::Sampling {
+                    samples,
+                    seed: cfg.shapley_seed.unwrap_or(42),
+                    bound: cfg.shapley_bound,
+                }),
             record_effects: cfg.all_effects.then(Vec::new),
             effect_count: 0,
             requested: focus.clone(),
@@ -676,6 +717,7 @@ impl Lineage {
                 run(mask)?.context("Açıklama yeniden sınandığında kısıt ihlali oluştu")?;
             self.verify_explanation(pair.each_ref())?;
         }
+        self.sample(|mask| Ok(run(mask)?.map(|(_, p)| p)))?;
         Ok(())
     }
     pub(crate) fn compare_effects(&mut self) {
@@ -695,7 +737,11 @@ impl Lineage {
         self.changed_origins.len() + self.changed_effects.len()
     }
     pub(super) fn counts(&self, out: &mut Json) {
+        if let Some(r) = &self.screening {
+            out["screening"] = json!(r);
+        }
         if let Some(e) = &self.explanation {
+            out["attribution"] = json!(e.attribution);
             out["explanation_status"] = json!(e.status);
             out["explanation_targets"] = json!(self.cells.len());
             out["minimum_size"] = json!(e.minimum_size);

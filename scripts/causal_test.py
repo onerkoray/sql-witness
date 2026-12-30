@@ -72,6 +72,34 @@ def exercise(run, folder, pg, publish, examples):
         together = [ids[j] for j in r["contingency"]] + [i]
         assert tuple(sorted(together)) in hits
     assert total_share==-30
+    # A small prefix cannot prove a solution. Random probes must not be
+    # counted as ordered evidence, even when all masks are cached.
+    def monte(seed):
+        return check("--show-keys","--explain-budget","4","--shapley-samples","4096",
+                     "--shapley-seed",str(seed))["lineage"]["explanation"]
+    sampled=monte(23)
+    assert sampled == monte(23) and sampled["records"] != monte(24)["records"]
+    assert sampled["status"]=="budget_exhausted" and sampled["minimum_count"]==0
+    assert sampled["sampling"]["additional_masks"]==11 and sampled["examined"]==4
+    assert sampled["sampling"]["interval_method"]=="normal_approximation"
+    assert sampled["attribution"]=="sampled_shapley"
+    gap=0
+    for r in sampled["records"]:
+        i=ids[r["source"]]
+        estimate=r["estimate"]
+        assert estimate["shapley"][0]["mean"]==SALES[i]
+        assert estimate["shapley"][0]["interval"] is None
+        x=estimate["gap_share"]
+        assert abs(x["mean"]-float(shares[i][1]-shares[i][0])) < 1.0
+        assert abs(x["interval"][1]-x["mean"]-1.959963984540054*x["standard_error"])<1e-10
+        assert x["standard_error"]==estimate["shapley"][1]["standard_error"]
+        gap+=x["mean"]
+    assert gap==-30
+    hidden=check("--explain-budget","4","--shapley-samples","64")["lineage"]["explanation"]
+    assert hidden["attribution"]=="redacted" and "sampling" not in hidden
+    assert not any("estimate" in r for r in hidden["records"])
+    complete=check("--show-keys","--shapley-samples","64")["lineage"]["explanation"]
+    assert complete==exp
     masked = check()["lineage"]["explanation"]
     assert masked["attribution"]=="redacted"
     for key in ("display","baseline_gap","gap_share","shapley","delta","residual_gap"):

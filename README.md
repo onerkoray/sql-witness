@@ -1,6 +1,6 @@
 # SQL Witness · 0.14.0-dev.1
 
-Bu geliştirme dalı aynı sonuç satırındaki [birden fazla hücreyi birlikte açıklamayı](NEDENSELLIK.md) destekler. Aşağıdaki indirme bağlantısı 0.13.0 sürümüne gider. Yeni `--also-column` seçeneği için bu dalı derle.
+Bu geliştirme dalı [birden fazla hücreyi birlikte açıklamayı](NEDENSELLIK.md), binlerce kayıttan aday seçmeyi ve güven aralıklı Shapley tahminini destekler. [8.192 kayıtlı örnek raporu](SQL-Witness-Screen.html#lineage) yerel tarayıcıda aç. [Test sonuçları](screen-validation.json) ve [örnekleme denetimi](shapley-validation.json) sentetik veriye aittir. Aşağıdaki indirme bağlantısı 0.13.0 sürümüne gider. Yeni seçenekler için bu dalı derle.
 
 [Canlı demo](https://sqlwitness.korayoner.dev/) · [İndir](https://github.com/onerkoray/sql-witness/releases/tag/v0.13.0) · [OSS dizini](https://oss.korayoner.dev/#sqlwitness) · [Hata bildir](https://github.com/onerkoray/sql-witness/issues) · [MIT](LICENSE)
 

@@ -3,6 +3,9 @@
 use super::{Cell, Json, Observation, Table, observation, value};
 use anyhow::{Result, ensure};
 use serde::Serialize;
+#[path = "sampling.rs"]
+mod sampling;
+pub(super) use sampling::Sampling;
 
 type Pair = [Option<Json>; 2];
 const MAX_TIES: usize = 100;
@@ -63,6 +66,8 @@ struct Solution {
 #[derive(Serialize)]
 struct Contribution {
     source: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    estimate: Option<sampling::Estimate>,
     direct: Option<Outcome>,
     // A valid contingency plus this source reaches the goal. Removing the
     // contingency alone must itself be valid and must not reach the goal.
@@ -78,6 +83,8 @@ struct Contribution {
 #[derive(Serialize)]
 pub(super) struct Explanation {
     column: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sampling: Option<sampling::Summary>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     additional: Vec<Explanation>,
     goal: &'static str,
@@ -97,7 +104,7 @@ pub(super) struct Explanation {
     baseline_gap: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     residual_gap: Option<String>,
-    attribution: &'static str,
+    pub attribution: &'static str,
     solutions: Vec<Solution>,
     records: Vec<Contribution>,
 }
@@ -125,6 +132,7 @@ impl Test {
 
 pub(super) struct Study {
     column: String,
+    sampled: Option<sampling::ResultSet>,
     pub budget: usize,
     base: Pair,
     equalize: bool,
@@ -199,6 +207,7 @@ impl Study {
         let equalize = base[0] != base[1];
         Self {
             column: cell.column.clone(),
+            sampled: None,
             budget,
             base,
             equalize,
@@ -269,6 +278,9 @@ impl Study {
             return "no_sources";
         }
         if self.examined + 1 != self.tests.len() {
+            if let Some(s) = &self.sampled {
+                return s.status;
+            }
             return "incomplete";
         }
         if self.rejected > 0 {
@@ -305,7 +317,8 @@ impl Study {
                     return None;
                 };
                 Some((i128::from(b) - i128::from(a)).to_string())
-            });
+            })
+            .or_else(|| self.sampled.as_ref()?.residual_gap.clone());
         let mut factorial = [1i128; 17];
         for i in 1..=n {
             factorial[i] = factorial[i - 1] * i as i128
@@ -344,6 +357,10 @@ impl Study {
             let exact = attribution == "exact_shapley";
             records.push(Contribution {
                 source: i,
+                estimate: self
+                    .sampled
+                    .as_ref()
+                    .and_then(|r| r.estimates.get(i).copied()),
                 direct: self.direct[i].take(),
                 pivotal_size,
                 responsibility,
@@ -357,6 +374,7 @@ impl Study {
         });
         Explanation {
             column: self.column,
+            sampling: self.sampled.map(|s| s.summary),
             additional: vec![],
             goal: if self.equalize {
                 "equalize"

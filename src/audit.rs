@@ -268,7 +268,7 @@ fn sources(
     q: &Query,
     graph: Option<&mut lineage::Lineage>,
 ) -> Result<(Vec<Source>, bool, usize)> {
-    let limit = o.trace_rows as usize;
+    let limit = o.selection.pool(o.trace_rows)?;
     let explicit = o.selection.source_id()?;
     let mut sets = Vec::new();
     let mut vary = None;
@@ -777,7 +777,38 @@ fn analyze(args: &Args, o: &Options) -> Result<Report> {
             valid(&db)?,
             "Başlangıç verisinde geçersiz yabancı anahtar var"
         );
-        let (rows, sampled, prioritized) = sources(&mut db, &tables, o, &q, lineage.as_mut())?;
+        let (mut rows, mut sampled, mut prioritized) =
+            sources(&mut db, &tables, o, &q, lineage.as_mut())?;
+        if let Some(graph) = &mut lineage
+            && o.selection.screening()
+        {
+            sampled |= rows.len() > o.trace_rows as usize;
+            graph.narrow(
+                &mut rows,
+                o.trace_rows as usize,
+                &mut prioritized,
+                pair.each_ref(),
+                |drop| {
+                    db.execute_batch("BEGIN;")?;
+                    let result = (|| {
+                        for source in drop {
+                            if !source.apply(&db, 0)? {
+                                return Ok(None);
+                            }
+                        }
+                        if !valid(&db)? {
+                            return Ok(None);
+                        }
+                        sqlite::guard(&mut db, true)?;
+                        let p = q.read(&db);
+                        sqlite::allow_trial(&mut db)?;
+                        p.map(Some)
+                    })();
+                    db.execute_batch("ROLLBACK;")?;
+                    result
+                },
+            )?;
+        }
         ensure!(
             !o.selection.all_effects || o.vary.is_none() || rows.iter().any(|r| r.column.is_some()),
             "Değişken tabloya ait aday seçilmedi"

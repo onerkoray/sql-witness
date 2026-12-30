@@ -25,6 +25,9 @@ struct Relation {
     name: String,
     keys: Vec<String>,
 }
+#[path = "pg_groups.rs"]
+mod groups;
+use groups::GroupQuery;
 fn catalog(tx: &mut Transaction<'_>, name: &str) -> Result<Relation> {
     let rows = tx.query(
         "SELECT pg_catalog.quote_ident(n.nspname)||'.'||pg_catalog.quote_ident(c.relname),
@@ -158,7 +161,7 @@ pub(super) fn measure(
     let limit = if explicit.is_some() {
         1
     } else {
-        o.trace_rows as usize
+        o.selection.pool(o.trace_rows)?
     };
     let params = target.iter().map(param).collect::<Vec<_>>();
     let mut tables = BTreeMap::new();
@@ -240,7 +243,7 @@ pub(super) fn measure(
         }
         shapes.push(shape);
     }
-    let (sources, overflow) = focus::select(groups, limit);
+    let (mut sources, overflow) = focus::select(groups, limit);
     ensure!(
         !sources.is_empty(),
         "Odak anahtarında sınanabilir kayıt bulunamadı"
@@ -260,6 +263,34 @@ pub(super) fn measure(
         }
     }
     let full = o.selection.all_effects.then_some(max_rows);
+    let mut prioritized = if explicit.is_some() { 0 } else { sources.len() };
+    if o.selection.screening() {
+        sampled |= sources.len() > o.trace_rows as usize;
+        let probes = shapes
+            .iter()
+            .map(|shape| GroupQuery::new(tx, shape, &tables, &sources, &o.key, &target))
+            .collect::<Result<Vec<_>>>()?;
+        let mut run = |drop: &[&Source]| -> Result<[Table; 2]> {
+            Ok([
+                probes[0].read(tx, &o.key, &target, drop)?,
+                probes[1].read(tx, &o.key, &target, drop)?,
+            ])
+        };
+        for (replay, original) in run(&[])?.iter().zip(base) {
+            ensure!(
+                replay.columns == original.columns
+                    && replay.rows.get(&target) == original.rows.get(&target),
+                "Grup deneyi başlangıcı doğrulanamadı"
+            );
+        }
+        graph.narrow(
+            &mut sources,
+            o.trace_rows as usize,
+            &mut prioritized,
+            base,
+            |drop| run(drop).map(Some),
+        )?;
+    }
     let trials = shapes
         .iter()
         .map(|s| {
@@ -291,13 +322,7 @@ pub(super) fn measure(
     };
     check(tx)?;
     let depth = o.depth.unwrap_or(1).min(sources.len() as u32);
-    graph.attach(
-        &sources,
-        sampled,
-        depth,
-        if explicit.is_some() { 0 } else { sources.len() },
-        true,
-    )?;
+    graph.attach(&sources, sampled, depth, prioritized, true)?;
     for mask in graph.masks() {
         let a = trials[0].read(tx, &o.key, mask as i32, full)?;
         let b = trials[1].read(tx, &o.key, mask as i32, full)?;
@@ -311,6 +336,12 @@ pub(super) fn measure(
         let b = trials[1].read(tx, &o.key, mask as i32, full)?;
         graph.verify_explanation([&a, &b])?;
     }
+    graph.sample(|mask| {
+        Ok(Some([
+            trials[0].read(tx, &o.key, mask as i32, full)?,
+            trials[1].read(tx, &o.key, mask as i32, full)?,
+        ]))
+    })?;
     if let Some(spec) = &o.vary {
         let context = EditContext {
             shapes: &shapes,

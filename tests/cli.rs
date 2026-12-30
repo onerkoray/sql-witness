@@ -1565,6 +1565,116 @@ fn explained(a: &str, b: &str, target: &str, n: &str) -> Value {
 }
 
 #[test]
+fn sampling_does_not_credit_invalid_or_missing_outcomes() {
+    let flags = [
+        "--lineage",
+        "--focus",
+        "[1]",
+        "--key",
+        "id",
+        "--column",
+        "val",
+        "--explain",
+        "--trace-rows",
+        "3",
+        "--depth",
+        "1",
+        "--explain-budget",
+        "3",
+        "--shapley-samples",
+        "100",
+        "--show-keys",
+    ];
+    for (sql, reason) in [
+        (
+            "SELECT 1 id,SUM(order_id) val FROM labels",
+            "non_integer_or_missing",
+        ),
+        ("SELECT 1 id,COUNT(*) val FROM orders", "invalid_subsets"),
+    ] {
+        let data = report(audit(sql, sql, &flags), 0);
+        let e = &data["lineage"]["explanation"];
+        assert_eq!(e["attribution"], reason);
+        assert_eq!(e["sampling"]["permutations"], 0);
+        assert!(e["records"][0].get("estimate").is_none());
+    }
+}
+
+#[test]
+fn sampling_checks_bounds_and_keeps_column_uncertainty_separate() {
+    let a = "SELECT 1 id,COUNT(*)*5 val,SUM(order_id) extra FROM labels";
+    let b = "SELECT 1 id,COUNT(*)*4 val,SUM(order_id) extra FROM labels";
+    let flags = [
+        "--lineage",
+        "--focus",
+        "[1]",
+        "--key",
+        "id",
+        "--column",
+        "val",
+        "--also-column",
+        "extra",
+        "--explain",
+        "--trace-rows",
+        "3",
+        "--depth",
+        "1",
+        "--explain-budget",
+        "3",
+        "--shapley-samples",
+        "128",
+        "--show-keys",
+    ];
+    let data = report(audit(a, b, &flags), 0);
+    let e = &data["lineage"]["explanation"];
+    assert_eq!(e["attribution"], "sampled_shapley");
+    assert_eq!(e["records"][0]["estimate"]["gap_share"]["mean"], -1.0);
+    assert_eq!(e["additional"][0]["attribution"], "non_integer_or_missing");
+    for extra in [
+        ["--shapley-bound", "4"],
+        ["--candidate-pool", "2"],
+        ["--screen-budget", "30"],
+    ] {
+        let mut bad = flags.to_vec();
+        bad.extend(extra);
+        let p = audit(a, b, &bad);
+        assert_eq!(p.status.code(), Some(2));
+        assert!(p.stdout.is_empty());
+    }
+}
+
+#[test]
+fn grouped_candidates_never_expand_the_exact_universe() {
+    let a = "SELECT 1 id,COUNT(*) val FROM labels";
+    let b = "SELECT 1 id,COUNT(*)+COUNT(CASE WHEN label='c' THEN 1 END) val FROM labels";
+    let flags = [
+        "--lineage",
+        "--focus",
+        "[1]",
+        "--key",
+        "id",
+        "--column",
+        "val",
+        "--explain",
+        "--trace-rows",
+        "1",
+        "--candidate-pool",
+        "3",
+        "--screen-budget",
+        "5",
+        "--show-keys",
+    ];
+    let data = report(audit(a, b, &flags), 0);
+    let graph = &data["lineage"];
+    assert_eq!(graph["screening"]["pool"], 3);
+    assert_eq!(graph["sources"].as_array().unwrap().len(), 1);
+    assert_eq!(graph["sampled"], true);
+    assert_eq!(graph["explanation"]["minimum_size"], 1);
+    assert_eq!(graph["explanation"]["space"], 1);
+    assert_eq!(graph["explanation"]["scope"], "selected_sources");
+}
+
+#[test]
 fn joint_explanation_tests_all_goals_on_the_same_subset() {
     let a = "SELECT 1 AS id,COUNT(CASE WHEN label='a' THEN 1 END) AS x,COUNT(CASE WHEN label='b' THEN 1 END) AS y,COUNT(*) AS z FROM labels";
     let b = "SELECT 1 AS id,0 AS x,0 AS y,COUNT(*)+CASE WHEN COUNT(*)<2 THEN 1 ELSE 0 END AS z FROM labels";
