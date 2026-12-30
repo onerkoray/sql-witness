@@ -2,12 +2,17 @@
 from pathlib import Path
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import zipfile
 
 root = Path(__file__).resolve().parent.parent
 version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
+manifest = (root / "Cargo.toml").read_text(encoding="utf-8")
+crate_version = re.search(r'^version\s*=\s*"([^"]+)"', manifest, re.M)
+if not crate_version or crate_version.group(1) != version:
+    raise SystemExit("Development source and published site have different versions. Keep the existing release archives.")
 exe = root / "target/windows/release/sql-witness.exe"
 if subprocess.check_output([exe, "--version"]).decode().strip() != f"sql-witness {version}":
     raise SystemExit("CLI and site versions differ")
@@ -76,7 +81,7 @@ for src, dest in reports+[("scale-sqlite.json","scale-sqlite.json"), ("scale-pos
     if (root / src).read_bytes() != (root / "web" / dest).read_bytes():
         raise SystemExit(f"Stale site asset {dest}")
 common = ["LICENSE", "SQL-Witness-Tree.html", "SQL-Witness-Tree-Postgres.html", "load-sqlite.json", "load-postgres.json", "PERFORMANS.md", "SQL-Witness-Stages-Postgres.html", "stages-validation.json", "SQL-Witness-Postgres.html", "SQL-Witness-Focus.html", "focus-validation.json", "SQL-Witness-Window.html", "SQL-Witness-Lineage.html", "VERI-KOKENI.md", "lineage-validation.json", "POSTGRESQL.md", "postgres-validation.json", "SQL-Witness-Audit.html", "AUDIT.md", "benchmark.json", "KARSILASTIRMA.md", "README.md", "FAZLAR.md", "validation.json", "SQL-Witness-Demo.html", "examples"]
-common.extend(["NEDENSELLIK.md","scale-sqlite.json", "scale-postgres.json"])
+common.extend(["NEDENSELLIK.md","SQL-Witness-Joint.html","scale-sqlite.json", "scale-postgres.json"])
 common.extend(src for src,_ in reports)
 source = common + ["vercel.json", ".vercelignore", ".gitattributes", "src", "tests", ".github", "scripts", ".gitignore", "web", "Cargo.lock", "Cargo.toml",
                    "build-windows.ps1", "verify.py", "benchmark.py", "katkilar.py", "test_katkilar.py", "package.json", "package-lock.json"]

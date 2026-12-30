@@ -760,7 +760,7 @@ impl Graph {
         target: &Input,
         keys: &[String],
         limit: usize,
-        column: Option<&str>,
+        columns: &[&str],
     ) -> String {
         let mut ctes = self
             .stages
@@ -774,7 +774,7 @@ impl Graph {
         let root = self.stages.len() - 1;
         let mut needs = vec![Vec::<String>::new(); self.stages.len()];
         let mut wanted = vec![BTreeSet::<String>::new(); self.stages.len()];
-        if let Some(col) = column {
+        for &col in columns {
             wanted[root].insert(if self.pg {
                 col.into()
             } else {

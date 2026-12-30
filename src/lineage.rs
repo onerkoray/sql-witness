@@ -17,6 +17,9 @@ pub(crate) struct Selection {
     /// Tek sonuç sütununa odaklan
     #[arg(long, requires = "lineage")]
     pub(crate) column: Option<String>,
+    /// Aynı satırda birlikte açıklanacak ek sütun. En çok 7 kez kullanılabilir
+    #[arg(long, requires = "explain")]
+    pub(crate) also_column: Vec<String>,
     /// Sonuç anahtarını JSON dizisi olarak seç. Örnek [101]
     #[arg(long, requires = "lineage")]
     pub(crate) focus: Option<String>,
@@ -37,6 +40,17 @@ pub(crate) struct Selection {
     pub(crate) explain_budget: Option<u32>,
 }
 impl Selection {
+    pub(crate) fn targets(&self) -> Vec<&str> {
+        self.column
+            .iter()
+            .chain(&self.also_column)
+            .map(String::as_str)
+            .collect()
+    }
+    fn selected(&self, name: &str) -> bool {
+        self.column.as_deref().is_none_or(|c| c == name)
+            || self.also_column.iter().any(|c| c == name)
+    }
     pub(crate) fn id(&self) -> Result<Option<Id>> {
         self.focus.as_deref().map(Self::parse_id).transpose()
     }
@@ -220,7 +234,7 @@ impl Discovery {
 #[derive(Serialize)]
 pub(crate) struct Lineage {
     #[serde(skip)]
-    study: Option<causal::Study>,
+    studies: Vec<causal::Study>,
     #[serde(skip_serializing_if = "Option::is_none")]
     explanation: Option<causal::Explanation>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -274,6 +288,28 @@ impl Lineage {
             !missing || (cfg.all_effects && cfg.column.is_some()),
             "Sonuçlarda olmayan anahtar için --all-effects ve --column gerekli"
         );
+        let targets = cfg.targets();
+        ensure!(
+            targets.len() <= 8,
+            "Birlikte en fazla sekiz sütun incelenebilir"
+        );
+        ensure!(
+            targets.iter().collect::<BTreeSet<_>>().len() == targets.len(),
+            "Aynı sütun iki kez seçilemez"
+        );
+        if !cfg.also_column.is_empty() {
+            ensure!(
+                !missing && targets.len() <= args.limit,
+                "Ortak açıklama için mevcut bir anahtar ve tüm hedeflere yetecek --limit gerekli"
+            );
+            for &name in &targets {
+                ensure!(
+                    !keys.iter().any(|k| k == name)
+                        && base.iter().all(|t| t.columns.iter().any(|c| c == name)),
+                    "Ortak hedef her iki sorguda bulunan anahtar dışı bir sütun olmalı: {name}"
+                );
+            }
+        }
         if let Some(c) = &cfg.column {
             ensure!(
                 base.iter().any(|t| t.columns.contains(c)),
@@ -310,7 +346,7 @@ impl Lineage {
                 .flat_map(|r| r.keys())
                 .collect::<BTreeSet<_>>();
             for col in fields {
-                if cfg.column.as_ref().is_some_and(|c| c != col) {
+                if !cfg.selected(col) {
                     continue;
                 }
                 if cells.len() == limit {
@@ -332,11 +368,18 @@ impl Lineage {
                 "Hücre bulunamadı. Anahtar dışındaki bir sonuç alanı seçin"
             );
         }
+        if !cfg.also_column.is_empty() {
+            ensure!(
+                cells.len() == targets.len(),
+                "Ortak açıklamada hedef hücre eksik"
+            );
+            cells.sort_by_key(|c| targets.iter().position(|&name| name == c.column));
+        }
         let changed_origins = plans[0]
             .origins
             .iter()
             .filter_map(|(col, x)| {
-                if cfg.column.as_ref().is_some_and(|name| name != col) {
+                if !cfg.selected(col) {
                     return None;
                 }
                 let (a, b) = (x.as_ref()?, plans[1].origins.get(col)?.as_ref()?);
@@ -347,26 +390,30 @@ impl Lineage {
         let mut changed_paths = Vec::new();
         if let (Some(a), Some(b)) = (&plans[0].formula, &plans[1].formula) {
             for (col, paths) in &a.outputs {
-                if cfg.column.as_ref().is_none_or(|name| name == col)
-                    && b.outputs.get(col).is_some_and(|other| other != paths)
-                {
+                if cfg.selected(col) && b.outputs.get(col).is_some_and(|other| other != paths) {
                     changed_paths.push(col.clone());
                 }
             }
         }
         Ok(Self {
-            study: if cfg.explain {
-                let cell = cells
-                    .first()
-                    .context("--explain için odak hücresi ve pozitif --limit gerekli")?;
-                Some(causal::Study::new(
-                    cell,
-                    base,
-                    cfg.explain_budget.unwrap_or(255) as usize,
-                    show,
-                ))
+            studies: if cfg.explain {
+                ensure!(
+                    !cells.is_empty(),
+                    "--explain için odak hücresi ve pozitif --limit gerekli"
+                );
+                cells
+                    .iter()
+                    .map(|cell| {
+                        causal::Study::new(
+                            cell,
+                            base,
+                            cfg.explain_budget.unwrap_or(255) as usize,
+                            show,
+                        )
+                    })
+                    .collect()
             } else {
-                None
+                vec![]
             },
             explanation: None,
             record_effects: cfg.all_effects.then(Vec::new),
@@ -479,20 +526,23 @@ impl Lineage {
         cfg: &Selection,
     ) -> Vec<&'a crate::focus::Input> {
         let mut inputs = shape.inputs.iter().collect::<Vec<_>>();
-        if let Some(col) = &cfg.column {
+        let targets = cfg.targets();
+        if !targets.is_empty() {
             let plan = &self.queries[side];
-            let paths = plan.formula.as_ref().and_then(|f| f.outputs.get(col));
-            let origin = plan.origins.get(col).and_then(Option::as_ref);
             inputs.sort_by_key(|input| {
-                let supplied = paths.is_some_and(|ps| {
-                    ps.iter().any(|p| {
-                        p.role.is_none()
-                            && p.input
-                                .strip_prefix(&input.relation)
-                                .is_some_and(|tail| tail.starts_with('.'))
-                    })
-                });
-                !(supplied || origin.is_some_and(|o| o.table == input.table))
+                !targets.iter().any(|&col| {
+                    let paths = plan.formula.as_ref().and_then(|f| f.outputs.get(col));
+                    let origin = plan.origins.get(col).and_then(Option::as_ref);
+                    let supplied = paths.is_some_and(|ps| {
+                        ps.iter().any(|p| {
+                            p.role.is_none()
+                                && p.input
+                                    .strip_prefix(&input.relation)
+                                    .is_some_and(|tail| tail.starts_with('.'))
+                        })
+                    });
+                    supplied || origin.is_some_and(|o| o.table == input.table)
+                })
             });
         }
         inputs
@@ -505,7 +555,7 @@ impl Lineage {
         prioritized: usize,
         pg: bool,
     ) -> Result<()> {
-        if let Some(study) = &mut self.study {
+        for study in &mut self.studies {
             study.start(rows.len())?
         }
         for plan in self.discovery.iter_mut().flatten() {
@@ -540,7 +590,7 @@ impl Lineage {
     // prefix is available to the explanation, even beyond the usual depth.
     pub(crate) fn masks(&self) -> Vec<u32> {
         let n = self.sources.len();
-        let budget = self.study.as_ref().map_or(0, |s| s.budget);
+        let budget = self.studies.first().map_or(0, |s| s.budget);
         let mut masks = vec![];
         for size in 1..=n as u32 {
             if size > self.depth && masks.len() >= budget {
@@ -558,18 +608,17 @@ impl Lineage {
         masks
     }
     pub(crate) fn replay_mask(&self) -> Option<u32> {
-        self.study.as_ref().and_then(causal::Study::replay_mask)
+        self.studies.first().and_then(causal::Study::replay_mask)
     }
     pub(crate) fn verify_explanation(&mut self, changed: [&Table; 2]) -> Result<()> {
-        self.study
-            .as_mut()
-            .context("Açıklama bulunamadı")?
-            .verify(&self.cells[0], changed)
+        ensure!(!self.studies.is_empty(), "Açıklama bulunamadı");
+        for (study, cell) in self.studies.iter_mut().zip(&self.cells) {
+            study.verify(cell, changed)?;
+        }
+        Ok(())
     }
     pub(crate) fn record(&mut self, mask: u32, base: [&Table; 2], changed: Option<[&Table; 2]>) {
-        if let Some(study) = &mut self.study {
-            study.record(&self.cells[0], mask, changed)
-        }
+        causal::record_all(&mut self.studies, &self.cells, mask, changed);
         if mask.count_ones() > self.depth {
             return;
         }
@@ -630,7 +679,7 @@ impl Lineage {
         Ok(())
     }
     pub(crate) fn compare_effects(&mut self) {
-        self.explanation = self.study.take().map(causal::Study::finish);
+        self.explanation = causal::finish_all(std::mem::take(&mut self.studies));
         for (i, c) in self.cells.iter().enumerate() {
             if c.baseline.iter().all(|v| v.present)
                 && c.effects[0]
@@ -648,6 +697,7 @@ impl Lineage {
     pub(super) fn counts(&self, out: &mut Json) {
         if let Some(e) = &self.explanation {
             out["explanation_status"] = json!(e.status);
+            out["explanation_targets"] = json!(self.cells.len());
             out["minimum_size"] = json!(e.minimum_size);
             out["minimum_count"] = json!(e.minimum_count);
             out["explanation_examined"] = json!(e.examined);

@@ -43,7 +43,7 @@
 #causes select{min-width:0;max-width:100%;background:white;border:1px solid #aac6bc;padding:8px;border-radius:6px}
 #causal-replay{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 #causal-replay article{padding:12px;color:#126b60;background:white;border-radius:8px;border-left:3px solid currentColor}
-#causal-replay article+article{color:#3948a1}
+#causal-replay article:nth-child(even){color:#3948a1}
 #causal-replay strong{display:block;font-size:20px;font-variant-numeric:tabular-nums}
 #causal-replay small{color:inherit}
 .causal-record{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:11px 0;border-top:1px solid #c9ded7;font-size:13px}
@@ -98,32 +98,41 @@
  const signed=v=>v==null?'—':Number(v)>0?'+'+v:v;
  const names=ids=>ids.map(describe).join(' + ');
  function explain(){
-   const e=info.explanation;
-   if(!e)return;
+   const first=info.explanation;
+   if(!first)return;
+   const reports=[first,...(first.additional||[])];
+   const e=reports[Number(target.value)]||first;
    get('causes').hidden=false;
-   const goal=e.goal==='equalize'?'Farkı kapatan':'Farkı ortaya çıkaran';
+   const goal=reports.length>1?reports.length+' hücre için ortak hedefi sağlayan':e.goal==='equalize'?'Farkı kapatan':'Farkı ortaya çıkaran';
    const statuses={budget_exhausted:'Arama bütçesi doldu. En küçük küme bilinmiyor.',no_sources:'Sınanabilir kayıt bulunamadı.',no_solution:'Seçilen kayıtlarla geçerli bir çözüm bulunamadı.'};
    get('causal-title').textContent=e.minimum_size?goal+' en küçük küme · '+e.minimum_size+' kayıt':statuses[e.status];
    get('causal-status').textContent=e.examined+' / '+e.space+' alt küme incelendi · '+e.rejected+' geçersiz'+
        (e.minimum_size?' · '+(e.ties_complete?'':'En az ')+e.minimum_count+' çözüm':'')+
        (e.replayed?' · İlk çözüm yeniden doğrulandı':'');
    const picker=get('causal-solution');
+   const previous=picker.value;
    picker.replaceChildren();
    e.solutions.forEach((s,i)=>picker.add(new Option(names(s.sources),i)));
+   if(previous!=='')picker.value=previous;
    get('causal-picker').hidden=!picker.length;
    function replay(){
-     const sol=e.solutions[picker.value],root=get('causal-replay');
+     const root=get('causal-replay');
      root.replaceChildren();
-     if(!sol)return;
-     sol.result.forEach((v,i)=>{
-       const card=node(root,'article');
-       node(card,'small',i?'Yeni sorgu':'İlk sorgu');
-       node(card,'strong',show(info.cells[0].baseline[i])+' → '+show(v));
-       if(sol.delta?.[i]!=null)node(card,'small','Değişim '+signed(sol.delta[i]));
+     reports.forEach((report,j)=>{
+       const sol=report.solutions[picker.value];
+       if(!sol)return;
+       sol.result.forEach((v,i)=>{
+         const card=node(root,'article');
+         const name=reports.length>1?report.column+' · ':'';
+         node(card,'small',name+(i?'Yeni sorgu':'İlk sorgu'));
+         node(card,'strong',show(info.cells[j].baseline[i])+' → '+show(v));
+         if(sol.delta?.[i]!=null)node(card,'small','Değişim '+signed(sol.delta[i]));
+       });
      });
    }
    picker.onchange=replay;replay();
-   get('causal-note').textContent='Yalnız seçilen kaynak kayıtları incelendi.'+
+   const joint=reports.length>1?reports.map(r=>r.column+(r.goal==='equalize'?' eşitlensin':' ayrışsın')).join(' · ')+'. Sorumluluk tüm hedefler için ortaktır. Değişim ve paylar '+e.column+' sütununa aittir. ':'';
+   get('causal-note').textContent=joint+'Yalnız seçilen kaynak kayıtları incelendi.'+
      (e.ties_truncated?' İlk 100 çözüm gösteriliyor.':'')+
      (e.baseline_gap!==undefined?' Başlangıç farkı '+signed(e.baseline_gap)+' (yeni − ilk).':'')+
      (e.residual_gap!==undefined?' Seçilenlerin tamamı çıkarılınca kalan fark '+signed(e.residual_gap)+'.':'');

@@ -77,6 +77,9 @@ struct Contribution {
 
 #[derive(Serialize)]
 pub(super) struct Explanation {
+    column: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    additional: Vec<Explanation>,
     goal: &'static str,
     scope: &'static str,
     pub status: &'static str,
@@ -121,6 +124,7 @@ impl Test {
 }
 
 pub(super) struct Study {
+    column: String,
     pub budget: usize,
     base: Pair,
     equalize: bool,
@@ -140,11 +144,61 @@ fn members(mask: u32) -> Vec<usize> {
     (0..16).filter(|i| mask & (1 << i) != 0).collect()
 }
 
+// A mask has to satisfy every target in the *same* SQL execution.
+// Intersecting independently minimal sets loses larger joint solutions.
+pub(super) fn record_all(
+    studies: &mut [Study],
+    cells: &[Cell],
+    mask: u32,
+    changed: Option<[&Table; 2]>,
+) {
+    if studies.first().is_none_or(|s| s.examined >= s.budget) {
+        return;
+    }
+    let Some(tables) = changed else {
+        for s in studies {
+            s.examined += 1;
+            s.rejected += 1;
+        }
+        return;
+    };
+    debug_assert_eq!(studies.len(), cells.len());
+    if studies.len() == 1 {
+        let pair = read(&cells[0], tables);
+        let test = Test::new(&pair, studies[0].equalize);
+        studies[0].record(mask, pair, test);
+        return;
+    }
+    let results = studies
+        .iter()
+        .zip(cells)
+        .map(|(s, c)| {
+            let pair = read(c, tables);
+            let test = Test::new(&pair, s.equalize);
+            (pair, test)
+        })
+        .collect::<Vec<_>>();
+    let joint = results.iter().all(|(_, t)| t.hit);
+    for (study, (pair, mut test)) in studies.iter_mut().zip(results) {
+        // Responsibility uses the joint predicate, numeric attribution stays per column.
+        test.hit = joint;
+        study.record(mask, pair, test);
+    }
+}
+
+pub(super) fn finish_all(studies: Vec<Study>) -> Option<Explanation> {
+    let mut reports = studies.into_iter().map(Study::finish);
+    let mut main = reports.next()?;
+    main.additional = reports.collect();
+    Some(main)
+}
+
 impl Study {
     pub fn new(cell: &Cell, base: [&Table; 2], budget: usize, show: bool) -> Self {
         let base = read(cell, base);
         let equalize = base[0] != base[1];
         Self {
+            column: cell.column.clone(),
             budget,
             base,
             equalize,
@@ -170,17 +224,8 @@ impl Study {
         self.direct = (0..n).map(|_| None).collect();
         Ok(())
     }
-    pub fn record(&mut self, cell: &Cell, mask: u32, changed: Option<[&Table; 2]>) {
-        if self.examined >= self.budget {
-            return;
-        }
+    fn record(&mut self, mask: u32, pair: Pair, test: Test) {
         self.examined += 1;
-        let Some(tables) = changed else {
-            self.rejected += 1;
-            return;
-        };
-        let pair = read(cell, tables);
-        let test = Test::new(&pair, self.equalize);
         self.tests[mask as usize] = Some(test);
         let size = mask.count_ones();
         if size == 1 {
@@ -311,6 +356,8 @@ impl Study {
             (1..=space).filter(|m| m.count_ones() <= k).count() <= self.examined
         });
         Explanation {
+            column: self.column,
+            additional: vec![],
             goal: if self.equalize {
                 "equalize"
             } else {

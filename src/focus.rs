@@ -320,10 +320,10 @@ impl Shape {
         input: &Input,
         keys: &[String],
         limit: usize,
-        column: Option<&str>,
+        columns: &[&str],
     ) -> String {
         if let Some(g) = &self.graph {
-            return g.candidates(input, keys, limit, column);
+            return g.candidates(input, keys, limit, columns);
         }
         let fields = keys
             .iter()

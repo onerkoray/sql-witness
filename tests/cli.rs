@@ -1565,6 +1565,124 @@ fn explained(a: &str, b: &str, target: &str, n: &str) -> Value {
 }
 
 #[test]
+fn joint_explanation_tests_all_goals_on_the_same_subset() {
+    let a = "SELECT 1 AS id,COUNT(CASE WHEN label='a' THEN 1 END) AS x,COUNT(CASE WHEN label='b' THEN 1 END) AS y,COUNT(*) AS z FROM labels";
+    let b = "SELECT 1 AS id,0 AS x,0 AS y,COUNT(*)+CASE WHEN COUNT(*)<2 THEN 1 ELSE 0 END AS z FROM labels";
+    let mut options = vec![
+        "--lineage",
+        "--key",
+        "id",
+        "--trace-rows",
+        "3",
+        "--depth",
+        "1",
+        "--focus",
+        "[1]",
+        "--explain",
+        "--column",
+        "y",
+        "--also-column",
+        "x",
+        "--also-column",
+        "z",
+    ];
+    let masked = report(audit(a, b, &options), 0);
+    let m = &masked["lineage"]["explanation"];
+    assert_eq!(m["additional"][0]["attribution"], "redacted");
+    assert!(!m.to_string().contains("\"display\""));
+    options.push("--show-keys");
+    let data = report(audit(a, b, &options), 0);
+    let e = &data["lineage"]["explanation"];
+    assert_eq!(e["column"], "y");
+    assert_eq!(e["minimum_size"], 2);
+    assert_eq!(e["minimum_count"], 1);
+    assert_eq!(e["examined"], 7);
+    assert_eq!(data["lineage"]["tested"], 3);
+    assert_eq!(e["additional"][0]["column"], "x");
+    assert_eq!(e["additional"][1]["goal"], "separate");
+    for other in e["additional"].as_array().unwrap() {
+        assert_eq!(other["replayed"], true);
+        assert_eq!(
+            other["solutions"][0]["sources"],
+            e["solutions"][0]["sources"]
+        );
+    }
+    let mut scores = e["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["responsibility"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    scores.sort();
+    assert_eq!(scores, ["0", "1/2", "1/2"]);
+    options.extend(["--explain-budget", "3"]);
+    let data = report(audit(a, b, &options), 0);
+    let e = &data["lineage"]["explanation"];
+    assert_eq!(e["status"], "budget_exhausted");
+    assert_eq!(e["additional"][1]["attribution"], "incomplete");
+}
+
+#[test]
+fn joint_explanation_rejects_missing_duplicate_or_truncated_targets() {
+    let sql = "SELECT 1 AS id,COUNT(*) AS x,COUNT(*) AS y FROM labels";
+    for (name, limit) in [("x", "2"), ("absent", "2"), ("id", "2"), ("y", "1")] {
+        let p = audit(
+            sql,
+            sql,
+            &[
+                "--key",
+                "id",
+                "--lineage",
+                "--focus",
+                "[1]",
+                "--column",
+                "x",
+                "--trace-rows",
+                "3",
+                "--explain",
+                "--also-column",
+                name,
+                "--limit",
+                limit,
+            ],
+        );
+        assert_eq!(p.status.code(), Some(2));
+        assert!(p.stdout.is_empty());
+    }
+}
+
+#[test]
+fn individually_solvable_cells_can_be_incompatible() {
+    let a = "SELECT 1 AS id,COUNT(*) AS x,COUNT(*) AS y FROM labels";
+    let b = "SELECT 1 AS id,2+COUNT(*)*0 AS x,1 AS y FROM labels";
+    let data = report(
+        audit(
+            a,
+            b,
+            &[
+                "--lineage",
+                "--trace-rows",
+                "3",
+                "--focus",
+                "[1]",
+                "--column",
+                "x",
+                "--also-column",
+                "y",
+                "--key",
+                "id",
+                "--explain",
+            ],
+        ),
+        0,
+    );
+    let e = &data["lineage"]["explanation"];
+    assert_eq!(e["status"], "no_solution");
+    assert_eq!(e["exhaustive"], true);
+    assert_eq!(e["additional"][0]["minimum_count"], 0);
+}
+
+#[test]
 fn explanation_separates_equal_values_beyond_the_forward_depth() {
     let a = "SELECT 1 id,COUNT(*) AS val FROM labels";
     let b = "SELECT 1 id,CASE WHEN COUNT(*)=0 THEN 1 ELSE COUNT(*) END AS val FROM labels";

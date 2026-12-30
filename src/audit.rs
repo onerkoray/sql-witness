@@ -430,7 +430,7 @@ fn sources(
                     fields.push(col.clone());
                 }
                 let candidate_sql =
-                    shape.candidates(input, &fields, limit + 1, o.selection.column.as_deref());
+                    shape.candidates(input, &fields, limit + 1, &o.selection.targets());
                 let Ok(mut stmt) = db.prepare(&candidate_sql) else {
                     continue;
                 };

@@ -1,6 +1,26 @@
-# SQL Witness 0.13.0 · Bir hücredeki farkı açıklama
+# SQL Witness · Bir veya daha fazla hücredeki farkı açıklama
+
+## Ortak açıklama · 0.14.0-dev.1
+
+[İki hücreli örnek rapor](SQL-Witness-Joint.html#lineage). Satış raporunda indirim uygulanınca toplam 140'tan 110'a düşüyor. Yeni sorgu 13 numaralı satışı yalnızca tutar en az 30 ise işaretliyor. Tutar 25 olduğu için işaretli satış sayısı 1'den 0'a iniyor.
+
+Toplamı eşitleyen dört çift var. İşaretli satış sayısını eşitlemek için 13 numaralı satışı çıkarmak yeterli. **İki hücreyi birlikte eşitleyen en küçük kümeler 11 ile 13 ve 12 ile 13.** İlk çiftte her iki sorgu 55 ve 0, ikincisinde 75 ve 0 döndürüyor.
+
+Bu dalı `cargo build --locked` ile derle ve aşağıdaki satış örneğindeki gibi `sales.sqlite` dosyasını oluştur. Kaynak deposunun kökünde şu örneği kullan.
+
+~~~powershell
+.\target\debug\sql-witness.exe audit --db sales.sqlite --key id --before examples/joint-before.sql --after examples/joint-after.sql --lineage --focus "[1]" --column total --also-column flagged --trace-rows 4 --depth 1 --worlds 1 --explain --show-keys --html joint.html
+~~~
+
+PostgreSQL komutunda da bu sorgu dosyalarını ve `--column total --also-column flagged` seçeneklerini kullanabilirsin. Ana sütunla birlikte en fazla sekiz farklı sütun seçilebilir. Sütunların iki sorguda da bulunması, anahtar dışında olması ve `--limit` değerinin tüm hedeflere yetmesi gerekir.
+
+Her aday küme için aynı iki sorgu çıktısı üzerinde tüm hedefler sınanır. Başlangıçta farklı olan hücreler eşitlenmeli, eşit olanlar ayrışmalıdır. Arama bütçesi sütun sayısıyla çarpılmaz. Tekrar doğrulama tüm hedefleri kapsar.
+
+JSON'da ana hedef `lineage.explanation`, ek hedefler `lineage.explanation.additional` dizisindedir. Sıra komut satırındakiyle aynıdır. `goal` sütuna özgüdür. Çözüm kümeleri, en küçük boyut ve sorumluluk puanları ortak hedefe aittir. Doğrudan değişimler ve Shapley katkıları her sütun için kendi biriminde hesaplanır. Raporda sonuç hücresini değiştirdiğinde aynı kayıt kümesi seçili kalır.
 
 [SQLite raporu](SQL-Witness-Causes.html#lineage) · [PostgreSQL raporu](SQL-Witness-Causes-Postgres.html#lineage) · [Bağımsız hesaplama](scripts/causal_test.py) · [Test sonuçları](causal-validation.json)
+
+Mobil ve masaüstü raporunu otomatik kontrol etmek için Chrome ve Node.js kurulu bir bilgisayarda `npm ci --ignore-scripts` ve ardından `node scripts/joint-test.mjs` çalıştır.
 
 ## İndirimi tetikleyen satışlar
 

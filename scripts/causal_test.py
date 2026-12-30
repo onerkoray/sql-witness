@@ -86,12 +86,36 @@ def exercise(run, folder, pg, publish, examples):
         assert part["ties_complete"]==(budget==10)
         assert part["status"]==("minimum_found" if count else "budget_exhausted")
         assert all("gap_share" not in r for r in part["records"])
+    # The extra flag requires excluding sale 13. Only two of the four
+    # minimum pairs that resolve the total also resolve this second cell.
+    qa,qb = [(examples/f"joint-{side}.sql").read_text(encoding="utf-8") for side in ["before","after"]]
+    joint_html=folder/"joint.html"
+    joint=run(qa,qb,*FLAGS,"--also-column","flagged","--show-keys","--html",joint_html)["lineage"]
+    grouped=joint["explanation"]
+    secondary,=grouped["additional"]
+    keys=[s["id"][0] for s in joint["sources"]]
+    assert [cell["column"] for cell in joint["cells"]]==["total","flagged"]
+    assert grouped["examined"]==15 and grouped["minimum_size"]==2 and grouped["minimum_count"]==2
+    assert secondary["replayed"] and secondary["baseline_gap"]=="-1"
+    assert secondary["attribution"]=="exact_shapley"
+    assert {tuple(sorted(keys[i] for i in sol["sources"])) for sol in grouped["solutions"]}=={(11,13),(12,13)}
+    for total,flag in zip(grouped["solutions"],secondary["solutions"],strict=True):
+        assert total["sources"]==flag["sources"]
+        assert total["gap"]==flag["gap"]=="0"
+    for row in secondary["records"]:
+        key=keys[row["source"]]
+        assert row["gap_share"]==("-1" if key==13 else "0")
+        assert row["responsibility"]==("0" if key==14 else "1/2")
+    counts=run(qa,qb,*FLAGS,"--also-column","flagged","--counts-only")
+    assert counts["explanation_targets"]==2 and counts["minimum_count"]==2
     if publish:
+        joint_name = "SQL-Witness-Joint-Postgres.html" if pg else "SQL-Witness-Joint.html"
+        (ROOT/joint_name).write_bytes(joint_html.read_bytes())
         name = "SQL-Witness-Causes-Postgres.html" if pg else "SQL-Witness-Causes.html"
         (ROOT/name).write_bytes(html.read_bytes())
     return {"minimum_size":2,"solutions":len(solutions),"subsets":exp["examined"],
             "permutations":24,"gap_share_sum":str(total_share),"replayed":True,
-            "budget_checked":True,"redaction":True}
+            "budget_checked":True,"redaction":True,"joint_solutions":grouped["minimum_count"]}
 
 
 def sqlite(exe,publish=True,run_root=ROOT):

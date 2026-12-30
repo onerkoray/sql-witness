@@ -214,8 +214,7 @@ pub(super) fn measure(
                 tables.insert(input.relation.clone(), table);
                 continue;
             }
-            let stmt =
-                shape.candidates(input, &table.keys, limit + 1, o.selection.column.as_deref());
+            let stmt = shape.candidates(input, &table.keys, limit + 1, &o.selection.targets());
             let mut group = vec![];
             for row in tx.query(&stmt, &params)? {
                 let id = (0..table.keys.len())
