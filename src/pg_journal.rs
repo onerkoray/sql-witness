@@ -13,6 +13,8 @@ use sqlparser::{
     tokenizer::{Token, Tokenizer},
 };
 
+#[path = "pg_wal.rs"]
+mod wal;
 #[derive(clap::Args)]
 pub struct Options {
     #[command(flatten)]
@@ -23,12 +25,26 @@ pub struct Options {
     /// Son başarılı günlük konumunu ve sonuç özetlerini tutan yerel dosya
     #[arg(long)]
     state: PathBuf,
+    /// Ayrılmış pgoutput mantıksal çoğaltma yuvası
+    #[arg(long,requires_all=["publication","wal_user"])]
+    wal_slot: Option<String>,
+    /// Filtrelenmemiş, açık tablo listeli yayın
+    #[arg(long, requires = "wal_slot")]
+    publication: Option<String>,
+    /// Ayrı WAL rolü, parola SQL_WITNESS_WAL_PASSWORD üzerinden okunur
+    #[arg(long, requires = "wal_slot")]
+    wal_user: Option<String>,
+    /// Başarılı yerel kayıttan sonra yalnız bu izleyiciye ait yuvayı ilerlet
+    #[arg(long, requires = "wal_slot")]
+    ack_wal: bool,
 }
 
 #[derive(Serialize, Deserialize)]
 pub(super) struct Cursor {
     identity: String,
     pub position: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wal: Option<wal::Offset>,
 }
 
 fn cursor(tx: &mut Transaction<'_>, server: &pg::Server) -> Result<Cursor> {
@@ -48,12 +64,23 @@ fn cursor(tx: &mut Transaction<'_>, server: &pg::Server) -> Result<Cursor> {
         &server.user,
         stream,
     ))?);
-    Ok(Cursor { identity, position })
+    Ok(Cursor {
+        identity,
+        position,
+        wal: None,
+    })
 }
 
 // The manifest must explicitly reference ordinary, tracked source tables.
 // Reject views, inheritance, partial or disabled triggers and row policies.
-fn relation(tx: &mut Transaction<'_>, input: &str) -> Result<(String, u32, String)> {
+fn relation(
+    tx: &mut Transaction<'_>,
+    input: &str,
+    publication: Option<&str>,
+) -> Result<(String, u32, String)> {
+    if let Some(name) = publication {
+        return wal::relation(tx, input, name);
+    }
     let row=tx.query_one(
         "SELECT pg_catalog.quote_ident(n.nspname)||'.'||pg_catalog.quote_ident(c.relname),
                 c.oid, t.oid, (SELECT string_agg(a.attname::text || ':' || a.atttypid::text || ':' || a.atttypmod::text, ',' ORDER BY a.attnum)
@@ -164,6 +191,7 @@ fn prepare(
     next: &mut State,
     changed: &Set<u32>,
     names: &mut Set<String>,
+    publication: Option<&str>,
 ) -> Result<Vec<Plan>> {
     ensure!(
         (1..=128).contains(&manifest.queries.len()),
@@ -202,7 +230,7 @@ fn prepare(
                 ancestors.extend(p.ancestors.iter().cloned());
                 sources.extend(p.sources.iter().cloned());
             } else {
-                let (name, oid, signature) = relation(tx, &input.relation)?;
+                let (name, oid, signature) = relation(tx, &input.relation, publication)?;
                 if changed.contains(&oid) {
                     names.insert(name.clone());
                 }
@@ -251,38 +279,55 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
         .read_only(true)
         .start()?;
     tx.batch_execute(&format!("SET LOCAL statement_timeout={}; SET LOCAL idle_in_transaction_session_timeout=60000; SET LOCAL search_path=pg_catalog; SET LOCAL TIME ZONE 'UTC'",o.server.timeout_ms))?;
-    let head = cursor(&mut tx, &o.server)?;
-    let start = if previous.generation == 0 {
-        head.position
+    let mut ack = None;
+    let (head, events, changed) = if let Some(slot) = &o.wal_slot {
+        let batch = wal::read(&mut tx, o, slot, &previous)?;
+        ack = batch.ack;
+        (batch.head, batch.events, batch.changed)
     } else {
-        let prev = previous
-            .journal
-            .as_ref()
-            .context("PostgreSQL günlük durumu gerekli")?;
-        ensure!(
-            prev.identity == head.identity && prev.position >= 0 && prev.position <= head.position,
-            "Günlük kimliği veya konumu uyuşmuyor. Yeni bir durum dosyasıyla başlangıç alın"
-        );
-        prev.position
-    };
-    let events = head.position - start;
-    let mut count = 0i64;
-    let mut changed = Set::new();
-    for row in tx.query("SELECT relation_id,count(*) FROM sql_witness.events WHERE seq>$1 AND seq<=$2 GROUP BY relation_id",&[&start,&head.position])?{
+        let head = cursor(&mut tx, &o.server)?;
+        let start = if previous.generation == 0 {
+            head.position
+        } else {
+            let prev = previous
+                .journal
+                .as_ref()
+                .context("PostgreSQL günlük durumu gerekli")?;
+            ensure!(
+                prev.identity == head.identity
+                    && prev.position >= 0
+                    && prev.position <= head.position,
+                "Günlük kimliği veya konumu uyuşmuyor. Yeni bir durum dosyasıyla başlangıç alın"
+            );
+            prev.position
+        };
+        let events = head.position - start;
+        let mut count = 0i64;
+        let mut changed = Set::new();
+        for row in tx.query("SELECT relation_id,count(*) FROM sql_witness.events WHERE seq>$1 AND seq<=$2 GROUP BY relation_id",&[&start,&head.position])?{
         changed.insert(row.try_get::<_,u32>(0)?);
         count+=row.try_get::<_,i64>(1)?;
     }
-    ensure!(
-        count == events,
-        "Günlükte eksik olay var. Yeni bir durum dosyasıyla başlangıç alın"
-    );
+        ensure!(
+            count == events,
+            "Günlükte eksik olay var. Yeni bir durum dosyasıyla başlangıç alın"
+        );
+        (head, events, changed)
+    };
     let mut next = State {
         generation: previous.generation.checked_add(1).context("Durum sınırı")?,
         journal: Some(head),
         ..State::default()
     };
     let mut changed_tables = Set::new();
-    let plans = prepare(&mut tx, manifest, &mut next, &changed, &mut changed_tables)?;
+    let plans = prepare(
+        &mut tx,
+        manifest,
+        &mut next,
+        &changed,
+        &mut changed_tables,
+        o.publication.as_deref(),
+    )?;
     changed_tables.extend(
         next.tables
             .iter()
@@ -309,5 +354,34 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
         encode(result, args.show_keys, keys)
     })?;
     tx.rollback()?;
-    run.finish(args, summary)
+    run.finish(args, summary, move || {
+        if let Some(job) = ack {
+            job.advance()
+                .context("Yerel durum kaydedildi ancak WAL onayı başarısız oldu")?;
+        }
+        Ok(())
+    })
+}
+
+impl Cursor {
+    pub(super) fn description(&self, events: i64) -> String {
+        if let Some(offset) = &self.wal {
+            format!(
+                "WAL · {} işlem · {events} olay · LSN {}",
+                offset.transactions, offset.lsn
+            )
+        } else {
+            format!("{events} günlük olayı")
+        }
+    }
+    pub(super) fn report(&self, out: &mut serde_json::Value) {
+        if let Some(offset) = &self.wal {
+            out["mode"] = serde_json::json!("postgres_wal");
+            out["cursor"] = serde_json::json!(offset.lsn);
+            out["transactions"] = serde_json::json!(offset.transactions);
+        } else {
+            out["mode"] = serde_json::json!("postgres_journal");
+            out["cursor"] = serde_json::json!(self.position);
+        }
+    }
 }

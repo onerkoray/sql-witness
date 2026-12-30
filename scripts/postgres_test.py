@@ -6,6 +6,7 @@ import effects_test
 import causal_test
 import screen_test
 import journal_test
+import wal_test
 from focus_test import FLAGS, validate
 import json
 import os
@@ -129,7 +130,7 @@ def exercise(exe, bindir, openssl, folder, docker):
                             "-e", "POSTGRES_USER=witness_admin", "-e", "POSTGRES_DB=postgres",
                             "--entrypoint", "bash", f"postgres:{docker}-bookworm", "-ec",
                             "chown postgres:postgres /tmp/witness-*; chmod 600 /tmp/witness-*; "
-                            "exec docker-entrypoint.sh postgres -c ssl=on "
+                            "exec docker-entrypoint.sh postgres -c wal_level=logical -c ssl=on "
                             "-c ssl_cert_file=/tmp/witness-crt -c ssl_key_file=/tmp/witness-key")
             for src, dest in [(pw,"pass"),(cluster/"server.key","key"),(cluster/"server.crt","crt")]:
                 cmd("docker", "cp", src, container + ":/tmp/witness-" + dest)
@@ -145,7 +146,7 @@ def exercise(exe, bindir, openssl, folder, docker):
                 raise RuntimeError("Disposable PostgreSQL container did not become ready")
         else:
             with (cluster / "postgresql.conf").open("a", encoding="utf-8") as conf:
-                conf.write(f"\nlisten_addresses='127.0.0.1'\nport={port}\nssl=on\nunix_socket_directories=''\n")
+                conf.write(f"\nlisten_addresses='127.0.0.1'\nport={port}\nssl=on\nwal_level=logical\nunix_socket_directories=''\n")
             try:
                 proc = subprocess.run([*ctl,"-l",log,"start"], cwd=folder, env=env, timeout=45,
                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -165,6 +166,10 @@ def exercise(exe, bindir, openssl, folder, docker):
         """)
         if args.wide:
             return wide_scan(admin_query, run, example, args.wide, cmd(exe, "--version"), version)
+        if not args.journal_size:
+            wal = wal_test.exercise(admin_query, [*base[:1],"pg-track",*base[2:10],"--ca",ca], auth, folder, version, args.wal_load)
+            if args.wal_load:
+                return dict(engine=cmd(exe,"--version"), **wal)
         journal = journal_test.exercise(admin_query, [*base[:1],"pg-track",*base[2:10],"--ca",ca], auth, folder, version, args.journal_size)
         if args.journal_size:
             return journal
@@ -439,7 +444,7 @@ def exercise(exe, bindir, openssl, folder, docker):
                 "recursive_cte": True, "grouped_window": True, "recursive_cycle": True,
                 "partition_filter": True,
                 "record_effects": effects_summary["affected_cells"], "correlated": True, "set_operations":True,
-                "journal":journal,"causal": causal, "screening": screening, "parallel_snapshot_equal": True,
+                "wal":wal, "journal":journal,"causal": causal, "screening": screening, "parallel_snapshot_equal": True,
                 "stage_rows": 10005, "multistage": True, "focus_only": True, "record_exclusion": True, "focus_rows": 100003, "window_union": True, "expression_paths": True, "column_lineage": True, "empty_type_check": True, "partial_output_rejected": True}
     finally:
         if container:
@@ -456,6 +461,7 @@ if __name__ == "__main__":
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--docker", choices=["16","17","18","19"], help="Use a fresh local Docker image for the selected server version")
     parser.add_argument("--load", action="store_true")
+    parser.add_argument("--wal-load", action="store_true", help="Run concurrent writers against a disposable pgoutput slot")
     parser.add_argument("--journal-size", type=int, default=0, help="Run the disposable change journal load test")
     parser.add_argument("--wide", type=int, help="Run the isolated million-key validation instead of the compatibility suite")
     parser.add_argument("--scale", action="store_true")

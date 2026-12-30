@@ -72,6 +72,16 @@ pub(crate) struct Server {
 }
 
 pub(crate) fn connect(o: &Server) -> Result<postgres::Client> {
+    connection(o, &o.user, "SQL_WITNESS_PGPASSWORD")
+}
+pub(crate) fn decoder(o: &Server, role: &str) -> Result<postgres::Client> {
+    ensure!(
+        role != o.user && !role.is_empty(),
+        "WAL okuyucusu için ayrı rol gerekli"
+    );
+    connection(o, role, "SQL_WITNESS_WAL_PASSWORD")
+}
+fn connection(o: &Server, role: &str, password_env: &str) -> Result<postgres::Client> {
     ensure!(
         !o.host.is_empty() && !o.host.contains(['/', '\\']) && !o.host.starts_with('@'),
         "TCP sunucu adı gerekli"
@@ -80,11 +90,11 @@ pub(crate) fn connect(o: &Server) -> Result<postgres::Client> {
     cfg.host(&o.host)
         .port(o.port)
         .dbname(&o.database)
-        .user(&o.user)
+        .user(role)
         .application_name("sql-witness")
         .ssl_mode(SslMode::Require)
         .connect_timeout(Duration::from_secs(8));
-    if let Some(password) = std::env::var_os("SQL_WITNESS_PGPASSWORD") {
+    if let Some(password) = std::env::var_os(password_env) {
         cfg.password(
             password
                 .into_string()

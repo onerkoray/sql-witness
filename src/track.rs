@@ -508,7 +508,7 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
     };
     let summary = run.measure(args, &plans, |p, keys| evaluate(&mut db, p, args, keys))?;
     db.execute_batch("ROLLBACK;")?;
-    run.finish(args, summary)
+    run.finish(args, summary, || Ok(()))
 }
 struct Run<'a> {
     checkpoint: Option<Checkpoint<'a>>,
@@ -613,7 +613,12 @@ impl Run<'_> {
             topology,
         })
     }
-    fn finish(self, args: &Args, summary: Summary<'_>) -> Result<ExitCode> {
+    fn finish(
+        self,
+        args: &Args,
+        summary: Summary<'_>,
+        acknowledge: impl FnOnce() -> Result<()>,
+    ) -> Result<ExitCode> {
         let Self {
             checkpoint,
             previous,
@@ -640,9 +645,11 @@ impl Run<'_> {
         "executed":executed,"reused":reused,"affected":affected,"changed_cells":changed_cells,
         "removed_queries":removed.len(),"lineage_changed":lineage_changed});
         if let Some(n) = events {
-            output["mode"] = json!("postgres_journal");
             output["events"] = json!(n);
-            output["cursor"] = json!(next.journal.as_ref().unwrap().position);
+            next.journal
+                .as_ref()
+                .context("Günlük konumu eksik")?
+                .report(&mut output);
         }
         if checkpoint.is_some() {
             output["generation"] = json!(next.generation);
@@ -663,11 +670,12 @@ impl Run<'_> {
                 changed_cells,
                 selected.as_ref(),
                 &removed,
-                events,
+                events.zip(next.journal.as_ref()),
             )?;
         }
         if let Some(file) = checkpoint {
             file.save(&next)?;
+            acknowledge()?;
         }
         writeln!(std::io::stdout().lock(), "{output}")?;
         let fail = match args.fail_on {
@@ -686,7 +694,7 @@ fn render(
     cells: usize,
     selected: Option<&Json>,
     removed: &[&String],
-    events: Option<i64>,
+    events: Option<(i64, &journal::Cursor)>,
 ) -> Result<()> {
     use crate::html::{escape, footer, header};
     use std::fmt::Write as _;
@@ -708,8 +716,8 @@ fn render(
     <section class="panel" id="lineage"><h2>Sorgular arası etki</h2><p>{note}</p>"#,
         reports.len()
     )?;
-    if let Some(n) = events {
-        write!(h, "<p>PostgreSQL · {n} günlük olayı</p>")?;
+    if let Some((n, cursor)) = events {
+        write!(h, "<p>PostgreSQL · {}</p>", escape(&cursor.description(n)))?;
     }
     if let Some(row) = selected {
         write!(

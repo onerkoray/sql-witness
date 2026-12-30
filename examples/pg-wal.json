@@ -1,0 +1,7 @@
+{
+  "queries": [
+    {"name":"totals","key":["team"],"sql":"SELECT team, sum(amount)::bigint AS total FROM public.wal_sales GROUP BY team"},
+    {"name":"overview","key":["id"],"sql":"SELECT 1 AS id, sum(total)::bigint AS value FROM totals"},
+    {"name":"tags","key":["id"],"sql":"SELECT id, label FROM public.wal_tags"}
+  ]
+}

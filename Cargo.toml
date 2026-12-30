@@ -1,6 +1,6 @@
 [package]
 name = "sql-witness"
-version = "0.16.0-dev.2"
+version = "0.16.0"
 edition = "2024"
 rust-version = "1.89"
 publish = false
