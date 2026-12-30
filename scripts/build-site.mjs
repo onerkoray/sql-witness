@@ -1,3 +1,4 @@
+import './impact-data.mjs';
 // Extend a build copy of the profile kit. The source checkout is read only.
 import {mkdirSync as mkdir,copyFileSync as cp,readFileSync as read,writeFileSync as write,existsSync,cpSync} from 'node:fs';
 import {resolve,join} from 'node:path';

@@ -24,6 +24,9 @@ try {
   await page.evaluate(()=>document.fonts.ready);
   await fits();
   assert.equal(await page.locator('#right .row').count(),3);
+  assert.match(await page.textContent('#impact-result'),/One cell changed/);
+  assert.match(await page.textContent('#scan-context'),/PostgreSQL 19/);
+  await page.screenshot({path:'target/preview16-en-'+width+'.png'});
   const repo='https://github.com/onerkoray/sql-witness';
   assert.equal(await page.getAttribute('.kd-directory','href'),'https://oss.korayoner.dev/#sqlwitness');
   assert.equal(await page.getAttribute('.kd-foot a[href*="github.com/onerkoray/sql-witness"]','href'),repo);
