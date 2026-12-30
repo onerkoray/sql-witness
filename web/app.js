@@ -1,6 +1,17 @@
 "use strict";
 const $=s=>document.querySelector(s);
 const translations={
+ previewLink:"0.14.0 önizleme · 8.192 kayıt arasından üç kaydı bul ↓",
+ previewCode:"0.14.0 önizleme · Kaynak kodu ↗",
+ screenTitle:"30 birimlik farkı hangi üç kayıt açıklıyor?",
+ shortlist:"Analiz için seçilecek kayıt sayısı",
+ poolLabel:"Aday",keptLabel:"Seçilen",minLabel:"En küçük küme",
+ experiment:"Yeni sorgu, işaretli en az bir kayıt kaldığında toplama 30 ekliyor. İşaretli kayıtları SQLite’ta tek tek çıkar.",
+ estimates:"Başlangıçtaki farka Shapley katkısı",
+ point:"Tahmin",range:"%95 güven aralığı",
+ sqliteReport:"SQLite raporu ↗",pgReport:"PostgreSQL raporu ↗",
+ localRun:"Yerel testler · sentetik veri",screenTests:"Arama sonuçları ↗",sampleTests:"Aralık kapsama oranı ↗",
+ jointMode:"13 numaralı satışın işaret sayısını da eşitle",
  causeTitle:"Hangi iki satış 30 birimlik farkı açıklıyor?",
  causeText:"Yeni sorgu, satış toplamı 80 veya üzerindeyse 30 birim indirim uyguluyor. Bir satışı seçerek iki sorgudan da çıkar. Geri almak için tekrar seç.",
  saleReset:"Tümünü geri al",causeTests:"Katkı payı testleri ↗",
@@ -172,14 +183,97 @@ function drawScale(button){
  $('#rate').textContent=fmt.format(rate)+text(' requests/s with 8 clients',' istek/sn · 8 istemci');
 }
 for(const button of document.querySelectorAll('.scale-tabs button'))button.onclick=()=>drawScale(button);
+const records=[...document.querySelectorAll('#exclusions [data-id]')];
+const options=[...document.querySelectorAll('.screen-options button')];
+const numberFmt=n=>n.toLocaleString(locale);
+function replayScreen(){
+ if(!db)return;
+ const excluded=records.filter(el=>el.getAttribute('aria-pressed')==='true').map(el=>Number(el.dataset.id));
+ const where=excluded.length?' WHERE seq NOT IN ('+excluded.join(',')+')':'';
+ const [[before,after]]=select('SELECT COUNT(*), COUNT(*) + CASE WHEN MAX(marked)=1 THEN 30 ELSE 0 END FROM ledger'+where);
+ $('#screen-old').textContent=numberFmt(before);
+ $('#screen-new').textContent=numberFmt(after);
+ $('#screen-gap').textContent=text('Gap ','Fark ')+(after>before?'+':'')+(after-before);
+}
+function drawScreen(){
+ const size=Number(options.find(b=>b.getAttribute('aria-pressed')==='true').dataset.keep);
+ const run=previewData.runs.find(r=>r.retained===size);
+ const {pool,retained,minimum,group_probes,ordered_masks,space,estimates,sampling}=run;
+ $('#pool-size').textContent=numberFmt(pool);
+ $('#kept-size').textContent=retained;
+ $('#min-size').textContent=minimum;
+ const report=size===16?'screen-wide':'screen';
+ $('[data-t="sqliteReport"]').href=report+'.html#lineage';
+ $('[data-t="pgReport"]').href=report+'-postgres.html#lineage';
+ const cost=numberFmt(ordered_masks)+' / '+numberFmt(space);
+ $('#screen-work').textContent=text(
+  'After '+group_probes+' group tests, the search checked '+cost+' subsets. The minimum applies only to the selected records.',
+  group_probes+' grup deneyi sonrası '+cost+' alt küme incelendi. En küçük küme yalnızca seçilen kayıtlar için geçerli.');
+ const fmt=new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format;
+ const chart=$('#intervals');
+ chart.replaceChildren();
+ const values=Object.values(estimates);
+ const lo=Math.floor(Math.min(...values.map(e=>e.interval[0]))/5)*5;
+ const hi=Math.ceil(Math.max(...values.map(e=>e.interval[1]))/5)*5;
+ const x=v=>100*(v-lo)/(hi-lo)+'%';
+ for(const [id,{mean,interval:[low,high]}] of Object.entries(estimates)){
+  const row=document.createElement('div');
+  row.className='estimate';
+  row.innerHTML='<div><b></b><strong></strong><span></span></div><div class="whisker" aria-hidden="true"><i></i><em></em></div>';
+  row.querySelector('b').textContent='#'+id;
+  row.querySelector('strong').textContent=fmt(mean);
+  row.querySelector('span').textContent=fmt(low)+' – '+fmt(high);
+  const range=row.querySelector('i');
+  range.style.left=x(low);
+  range.style.width=100*(high-low)/(hi-lo)+'%';
+  row.querySelector('em').style.left=x(mean);
+  chart.append(row);
+ }
+ const axis=document.createElement('div');
+ axis.className='estimate-axis';
+ for(const value of [lo,(lo+hi)/2,hi]){
+  const tick=document.createElement('span');
+  tick.textContent=numberFmt(value);
+  axis.append(tick);
+ }
+ chart.append(axis);
+ const samples=numberFmt(sampling.permutations);
+ $('#sampling-note').textContent=text(
+  'SQLite baseline · '+samples+' random orderings. Each Hoeffding interval assumes an absolute contribution bound of '+sampling.absolute_bound+' and excludes selection uncertainty.',
+  'İlk SQLite ölçümü · '+samples+' rastgele sıralama. Her kayıt için Hoeffding aralığı, mutlak katkının '+sampling.absolute_bound+' ile sınırlı olduğunu varsayar. Aday seçimindeki belirsizliği kapsamaz.');
+ replayScreen();
+}
+for(const b of records)b.onclick=()=>{
+ b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));
+ replayScreen();
+};
+$('#screen-reset').onclick=()=>{
+ for(const b of records)b.setAttribute('aria-pressed','false');
+ replayScreen();
+};
+for(const b of options)b.onclick=()=>{
+ for(const option of options)option.setAttribute('aria-pressed',String(b===option));
+ drawScreen();
+};
 const sales=[...document.querySelectorAll('#cause-demo [data-sale]')];
+$('#joint-toggle').onchange=drawCauses;
 function drawCauses(){
  const included=sales.filter(b=>b.getAttribute('aria-pressed')==='false');
  const total=included.reduce((sum,b)=>sum+Number(b.dataset.sale),0);
  const gap=total>=80?-30:0;
  $('#sale-old').textContent=total;
  $('#sale-new').textContent=total+gap;
- $('#sale-status').textContent=gap?text('Gap −30','Fark −30'):included.length===2?
+ const joint=$('#joint-toggle').checked;
+ const flagged=Number(included.includes($('[data-sale="25"]')));
+ $('#joint-result').hidden=!joint;
+ $('#joint-result').textContent=text('Flagged ','İşaretli ')+flagged+' → 0';
+ for(const [i,a] of [...document.querySelectorAll('#sale-reports a')].entries()){
+  a.href=(joint?'joint':'causes')+(i?'-postgres':'')+'.html#lineage';
+ }
+ $('#sale-status').textContent=gap?text('Gap −30','Fark −30'):
+   joint&&flagged?text('Totals match · Counts differ','Toplamlar eşit · Sayılar farklı'):
+   joint&&included.length===2?text('Both match · One of two minimum pairs','İki hücre de eşit · İki en küçük çiftten biri'):
+   included.length===2?
    text('Gap 0 · One of four minimum pairs','Fark 0 · Dört en küçük çiftten biri'):
    text('Gap 0 · Two exclusions suffice','Fark 0 · İki kaydı çıkarmak yeterli');
 }
@@ -192,6 +286,7 @@ $('#sale-reset').onclick=()=>{
  drawCauses();
 };
 function translate(){
+ drawScreen();
  drawCauses();
  document.documentElement.lang=locale;
  document.querySelectorAll('[data-t]').forEach(el=>{el.dataset.en??=el.textContent;el.textContent=text(el.dataset.en,translations[el.dataset.t])});
@@ -252,6 +347,8 @@ addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey
 translate();
 initSqlJs().then(SQL=>{
  db=new SQL.Database();
+ db.run(previewData.fixture);
+ replayScreen();
  db.run("CREATE TABLE orders(id INTEGER PRIMARY KEY, amount INTEGER); CREATE TABLE labels(order_id INTEGER REFERENCES orders(id),label TEXT); INSERT INTO orders VALUES(101,500),(102,500),(103,250); INSERT INTO labels VALUES(101,'a'),(101,'b'),(103,'c')");
  $('#runtime').textContent='SQLite '+select('SELECT sqlite_version()')[0][0];render()
 }).catch(e=>{$('#status').textContent=text('SQLite could not start','SQLite başlatılamadı');console.error(e)});

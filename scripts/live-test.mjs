@@ -1,5 +1,6 @@
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
+import {checkPreview} from './preview-test.mjs';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const project=JSON.parse(readFileSync('scripts/project.json','utf8'));
@@ -31,6 +32,7 @@ try {
   assert.equal(await page.textContent('#gap'),'+1');
   await page.click('#reset');
   await page.click('#lang');
+  await checkPreview(page,width);
   await page.click('[data-sale="60"]');
   await page.click('[data-sale="40"]');
   assert.equal(await page.textContent('#sale-new'),'40');

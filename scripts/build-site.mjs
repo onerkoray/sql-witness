@@ -21,10 +21,38 @@ cp('postgres-validation.json','web/postgres-validation.json');
 cp('lineage-validation.json','web/lineage-validation.json');
 cp('SQL-Witness-Audit.html','web/audit.html');
 cp('SQL-Witness-Tree.html','web/tree.html');
-for(const name of ['Effects','Effects-Postgres','Sets','Sets-Postgres','Causes','Causes-Postgres']){
+for(const name of ['Effects','Effects-Postgres','Sets','Sets-Postgres','Causes','Causes-Postgres','Joint','Joint-Postgres','Screen','Screen-Postgres','Screen-Wide','Screen-Wide-Postgres']){
  cp('SQL-Witness-'+name+'.html','web/'+name.toLowerCase()+'.html');
 }
 cp('causal-validation.json','web/causal-validation.json');
+for(const file of ['screen-validation.json','shapley-validation.json'])cp(file,'web/'+file);
+// Bundle the two measured runs and their original SQLite fixture for file:// use.
+const {sqlite,wide}=JSON.parse(read('screen-validation.json'));
+const fixture=read('examples/screen.sql','utf8').replaceAll('\r','');
+for(const run of [sqlite,wide]){
+ assert.equal(run.pool,8192);
+ assert.deepEqual(Object.keys(run.estimates),['1777','5321','8189']);
+ assert.equal(run.sampling.confidence,0.95);
+ assert.equal(run.sampling.interval_method,'hoeffding');
+ // Changing the shortlist must open the same analysis that the chart shows.
+ for(const suffix of ['','-postgres']){
+  const file='web/screen'+(run.retained===16?'-wide':'')+suffix+'.html';
+  const data=read(file,'utf8').match(/<script id="lin-data" type="application\/json">([\s\S]*?)<\/script>/);
+  assert(data,file);
+  const {sources,explanation}=JSON.parse(data[1]);
+  assert.equal(sources.length,run.retained,file);
+  assert.equal(explanation.minimum_size,run.minimum,file);
+  assert.equal(explanation.examined,run.ordered_masks,file);
+  const estimates={};
+  for(const record of explanation.records){
+   const [key]=sources[record.source].id;
+   if(Object.hasOwn(run.estimates,key))estimates[key]=record.estimate.gap_share;
+  }
+  assert.deepEqual(estimates,run.estimates,file);
+ }
+}
+assert.deepEqual([sqlite.retained,wide.retained],[10,16]);
+write('web/preview-data.js','const previewData = '+JSON.stringify({fixture,runs:[sqlite,wide]},null,2)+';\n');
 cp('effects-validation.json','web/effects-validation.json');
 cp('SQL-Witness-Tree-Postgres.html','web/tree-postgres.html');
 cp('load-sqlite.json','web/load-sqlite.json');

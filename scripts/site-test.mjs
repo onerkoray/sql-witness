@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {checkPreview} from './preview-test.mjs';
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -143,6 +144,7 @@ try {
   assert.equal(await page.locator('.lin-branch li').count(),5);
   await fits();
   await page.goto(pathToFileURL('web/index.html').href);
+  await checkPreview(page,width,true);
   await page.click('[data-sale="60"]');
   assert.equal(await page.textContent('#sale-new'),'50');
   await page.click('[data-sale="40"]');

@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="style.css">
 <script src="theme.js"></script>
 <script src="vendor/sql-asm.js" defer></script>
+<script src="preview-data.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -45,7 +46,7 @@
 </div></header>
 <main>
 <div class="intro"><div><h1 data-t="title">Which orders did the query count?</h1>
-<p data-t="lede">Two queries can agree on the total and still count different rows. Try changing one amount.</p></div>
+<p data-t="lede">Two queries can agree on the total and still count different rows. Try changing one amount.</p><a class="preview-link" href="#causal-lab" data-t="previewLink">0.14.0 preview · Find three records among 8,192 ↓</a></div>
 <a class="download btn" href="downloads/SQL-Witness-0.13.0-Windows-x64.zip" download><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 1v12m-5-5 5 5 5-5M2 13v4h16v-4"/></svg><span data-t="download">Windows x64</span> <small>v0.13.0</small></a></div>
 <section class="lab" aria-label="SQLite demo">
 <div class="cases"><div class="tabs" role="group" aria-label="Example">
@@ -72,6 +73,52 @@
 <pre id="diff"></pre></div>
 <div class="reason" aria-live="polite"><h2 id="status">SQLite</h2><p id="why"></p><p id="note"></p></div>
 </aside></div></section>
+<section id="causal-lab" aria-labelledby="screen-title">
+<div class="preview-head"><h2 id="screen-title" data-t="screenTitle">Which three records explain a gap of 30?</h2>
+<a href="https://github.com/onerkoray/sql-witness/tree/feature/joint-explanations" data-t="previewCode">0.14.0 preview · Source ↗</a></div>
+<div class="screen-grid">
+<div class="screen-demo">
+<div class="screen-config"><span data-t="shortlist">Records to keep for analysis</span>
+<div class="screen-options"><button data-keep="10" aria-pressed="true">10</button><button data-keep="16" aria-pressed="false">16</button></div></div>
+<div class="pipeline">
+<div><b id="pool-size"></b><span data-t="poolLabel">Candidates</span></div><i aria-hidden="true">→</i>
+<div><b id="kept-size"></b><span data-t="keptLabel">Selected</span></div><i aria-hidden="true">→</i>
+<div><b id="min-size"></b><span data-t="minLabel">Minimum</span></div>
+</div>
+<p id="screen-work"></p>
+<p data-t="experiment">The revised query adds 30 if any marked record remains. Exclude the marked records one at a time in SQLite.</p>
+<div class="sale-actions" id="exclusions"><button type="button" data-id="1777" aria-pressed="false">#1777</button><button type="button" data-id="5321" aria-pressed="false">#5321</button><button type="button" data-id="8189" aria-pressed="false">#8189</button><button id="screen-reset" data-t="reset">Reset</button></div>
+<div class="sale-results" aria-live="polite" aria-atomic="true">
+<span><span data-t="old">Original query</span> <b id="screen-old">—</b></span>
+<span><span data-t="new">Revised query</span> <b id="screen-new">—</b></span>
+<strong id="screen-gap"></strong></div>
+</div>
+<div class="estimates">
+<h3 data-t="estimates">Shapley contribution to the original gap</h3>
+<div class="estimate-key"><span data-t="point">Estimate</span><span data-t="range">95% confidence interval</span></div>
+<div id="intervals"></div>
+<p id="sampling-note"></p>
+<div class="focus-links"><a href="screen.html#lineage" data-t="sqliteReport">SQLite report ↗</a><a href="screen-postgres.html#lineage" data-t="pgReport">PostgreSQL report ↗</a></div>
+</div>
+</div>
+<div class="validation-links"><span data-t="localRun">Local tests · synthetic data</span><a href="screen-validation.json" data-t="screenTests">Search results ↗</a><a href="shapley-validation.json" data-t="sampleTests">Interval coverage ↗</a></div>
+</section>
+<section class="focus-case" id="cause-demo" aria-labelledby="cause-title">
+<div><h3 id="cause-title" data-t="causeTitle">Which two sales explain the 30-unit gap?</h3>
+<p data-t="causeText">The revised query applies a discount of 30 when sales total at least 80. Select a sale to exclude it from both queries. Select it again to restore it.</p>
+<label class="joint-mode"><input type="checkbox" id="joint-toggle"><span data-t="jointMode">Also match the flagged count for sale #13</span></label>
+<div class="sale-actions">
+<button type="button" data-sale="60" aria-pressed="false">#11 · 60</button>
+<button type="button" data-sale="40" aria-pressed="false">#12 · 40</button>
+<button type="button" data-sale="25" aria-pressed="false">#13 · 25</button>
+<button type="button" data-sale="15" aria-pressed="false">#14 · 15</button>
+<button type="button" id="sale-reset" data-t="saleReset">Restore all</button></div>
+<div class="sale-results" aria-live="polite" aria-atomic="true">
+<span><span data-t="old">Original query</span> <b id="sale-old">140</b></span>
+<span><span data-t="new">Revised query</span> <b id="sale-new">110</b></span>
+<span id="joint-result" hidden></span><span id="sale-status"></span></div></div>
+<div class="focus-links" id="sale-reports"><a href="causes.html#lineage">SQLite ↗</a><a href="causes-postgres.html#lineage">PostgreSQL ↗</a></div>
+</section>
 <noscript>JavaScript is required for the interactive example. The CLI and report work offline.</noscript>
 <a class="lineage-link" href="audit.html#lineage">
 <svg viewBox="0 0 40 40" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 8h5q5 0 5 5v14q0 5-5 5h-5m0-12h20"/><circle cx="7" cy="8" r="3"/><circle cx="7" cy="20" r="3"/><circle cx="7" cy="32" r="3"/><circle cx="33" cy="20" r="3"/></svg>
@@ -82,21 +129,6 @@
 <a href="postgres-stages.html#lineage" data-t="stageLink">Trace the same window in PostgreSQL ↗</a>
 <a href="lineage.html#lineage" data-t="cteLink">Trace a CTE ↗</a>
 </nav>
-<section class="focus-case" id="cause-demo" aria-labelledby="cause-title">
-<div><h3 id="cause-title" data-t="causeTitle">Which two sales explain the 30-unit gap?</h3>
-<p data-t="causeText">The revised query applies a discount of 30 when sales total at least 80. Select a sale to exclude it from both queries. Select it again to restore it.</p>
-<div class="sale-actions">
-<button type="button" data-sale="60" aria-pressed="false">#11 · 60</button>
-<button type="button" data-sale="40" aria-pressed="false">#12 · 40</button>
-<button type="button" data-sale="25" aria-pressed="false">#13 · 25</button>
-<button type="button" data-sale="15" aria-pressed="false">#14 · 15</button>
-<button type="button" id="sale-reset" data-t="saleReset">Restore all</button></div>
-<div class="sale-results" aria-live="polite" aria-atomic="true">
-<span><span data-t="old">Original query</span> <b id="sale-old">140</b></span>
-<span><span data-t="new">Revised query</span> <b id="sale-new">110</b></span>
-<span id="sale-status"></span></div></div>
-<div class="focus-links"><a href="causes.html#lineage">SQLite ↗</a><a href="causes-postgres.html#lineage">PostgreSQL ↗</a></div>
-</section>
 <section class="focus-case" aria-labelledby="effects-title">
 <div><h3 id="effects-title" data-t="effectsTitle">Change one amount and follow every affected cell</h3>
 <p data-t="effectsText">Both balances start at 150 for entry 2. Change entry 1 from 100 to 125 and compare a correlated running total with a two-row window. The first query changes six cells, the second changes three.</p></div>
