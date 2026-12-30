@@ -4,7 +4,7 @@ const lineageDemo=(()=>{
  const canvas=el('trace-canvas'),svg=el('trace-lines'),list=el('trace-sources');
  const cards=[el('trace-before'),el('trace-after')];
  const column=el('graph-column'),pair=el('graph-pair');
- let lang='en',scene='graph',scope='all',selected=null,run='sqlite';
+ let lang='en',scene='graph',scope='all',selected=null,run='pg';
  const t=(en,tr)=>lang==='tr'?tr:en;
  const number=n=>n.toLocaleString(lang);
  const value=v=>v===null?t('No row','Satır yok'):number(Number(v));
@@ -93,12 +93,23 @@ const lineageDemo=(()=>{
   connect();
  }
  function measure(){
-  const {pool,median_ms:times,minimum,retained,repeats}=graphExamples.runs[run];
-  el('scan-command').textContent='python -B scripts/parallel_test.py .\\sql-witness.exe --size '+pool+' --repeats '+repeats;
+  const latest={pg:impactData.pg,wide:impactData.sqlite[0],limit:impactData.sqlite[1]};
+  const current=latest[run]||graphExamples.runs[run];
+  const {pool,minimum,retained,repeats=1}=current;
+  const times=current.median_ms||current.elapsed_ms;
+  const engine=run==='pg'?'PostgreSQL 19':'SQLite';
+  el('scan-command').textContent=run==='pg'
+   ?'python -B scripts/postgres_test.py ./target/release/sql-witness --pg-bin "$(pg_config --bindir)" --wide '+pool
+   :'python -B scripts/parallel_test.py '+(latest[run]?'./target/release/sql-witness':'.\\sql-witness.exe')+' --size '+pool+' --repeats '+repeats;
+  el('scan-steps').textContent=latest[run]
+   ?t('Build the preview branch with cargo build --release --locked. Run in Bash with Python 3.10+.', 'Önizleme dalını cargo build --release --locked ile derle. Bash ve Python 3.10+ kullan.')+(run==='pg'?t(' Requires local PostgreSQL tools and OpenSSL. A temporary cluster is created.', ' Yerel PostgreSQL araçları ve OpenSSL gerekli. Geçici bir veritabanı kurulur.'):'')
+   :t('Extract the 0.15.0 source archive and place its Windows executable in the root. Run with PowerShell and Python 3.10+.',translations.scanSteps);
+  el('timings').href=latest[run]?'impact-validation.json':'parallel-validation.json';
   const ratio=times[1]/times[4];
   document.querySelectorAll('[data-pool]').forEach(b=>{
    b.ariaPressed=String(b.dataset.pool===run);
-   b.textContent=number(graphExamples.runs[b.dataset.pool].pool);
+   const key=b.dataset.pool;
+   b.textContent=latest[key]?(key==='pg'?'PG':'SQLite')+' · '+number(latest[key].pool):number(graphExamples.runs[key].pool);
   });
   el('speedup').textContent=decimal(ratio)+'×';
   document.querySelectorAll('.scan-row').forEach((row,i)=>{
@@ -109,7 +120,7 @@ const lineageDemo=(()=>{
   el('scan-summary').textContent=t(
    'From '+number(pool)+' candidates, SQL Witness selected '+retained+' records. One and four workers found the same '+minimum+'-record minimum within that selection.',
    number(pool)+' adaydan '+retained+' kayıt seçildi. Tek ve dört işçi, bu seçim içinde aynı '+minimum+' kayıtlık en küçük kümeyi buldu.');
-  el('scan-context').textContent=t('Local SQLite · synthetic data · ','Yerel SQLite · sentetik veri · ')+(repeats===1?t('one run each','kip başına tek koşu'):t('median of three runs each','kip başına üç koşunun medyanı'));
+  el('scan-context').textContent=(latest[run]?t('0.16 preview','0.16 önizleme'):'0.15.0')+' · '+engine+t(' · local synthetic data · ',' · yerel sentetik veri · ')+(repeats===1?t('one run each','kip başına tek koşu'):t('median of three runs each','kip başına üç koşunun medyanı'));
  }
  function start(){
   column.replaceChildren();pair.replaceChildren();

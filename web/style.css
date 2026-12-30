@@ -201,3 +201,64 @@ aside{border-left:1px solid var(--kd-line);background:var(--kd-panel);display:fl
 #scan-replay{grid-column:1/-1;min-width:0;color:var(--muted);font-size:13px}
 #scan-replay .command{overflow-wrap:anywhere}
 #scan-replay summary{color:var(--kd-accent)}
+
+/* Recorded query dependencies, kept local for the offline site. */
+#impact-preview{border:1px solid var(--kd-line2);border-radius:10px;overflow:hidden;scroll-margin-top:16px}
+.impact-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.impact-title span{font:500 12px var(--kd-mono);color:var(--kd-accent)}
+.impact-body{display:grid;grid-template-columns:minmax(270px,34%) minmax(0,1fr)}
+.impact-journal,.impact-map{padding:22px 24px;min-width:0}
+.impact-journal{border-right:1px solid var(--kd-line)}
+.impact-journal .eyebrow{color:var(--muted);font:500 12px var(--kd-sans)}
+#event-sql{display:block;color:var(--kd-accent);line-height:1.5;margin:8px 0 12px;font-size:14px;min-height:4.5em}
+#event-note{color:var(--muted);min-height:3em;margin:0 0 16px}
+.impact-stats{display:flex;gap:9px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--kd-line);padding-top:14px}
+.impact-stats b{font:600 24px var(--kd-mono);display:block}
+.impact-stats small,.impact-path small{color:var(--muted);font-size:12px}
+.impact-stats>div:last-child b{color:var(--gold)}
+.impact-map{display:grid;align-content:center;gap:20px}
+#impact-paths{display:grid;gap:18px}
+.impact-path{display:grid;grid-template-columns:0.75fr 1fr 1fr 1fr;gap:5%;align-items:center}
+.impact-path>code{color:var(--muted);text-align:center}
+.impact-path>code:before{content:"";display:inline-block;margin-right:7px;width:7px;height:7px;border-radius:50%;background:currentColor}
+.impact-path .dirty{color:var(--kd-accent)}
+.impact-path button{position:relative;padding:12px 3px;display:grid;gap:2px;background:var(--kd-panel);color:var(--muted)}
+.impact-path button:before{position:absolute;content:"→";right:100%;width:29%;text-align:center;font-size:18px;font-weight:400}
+.impact-path button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:3px}
+.impact-path button:hover{border-color:currentColor}
+.impact-path .affected{background:var(--kd-amber-bg);color:var(--gold);border-color:color-mix(in srgb,var(--gold) 60%,transparent)}
+.impact-path .unchanged{color:var(--kd-accent);background:var(--kd-accent-bg);border-color:var(--kd-accent)}
+#impact-result{padding-top:14px;border-top:1px solid var(--kd-line);font-size:13px;color:var(--muted)}
+#impact-result code{color:var(--kd-text)}
+#impact-context{color:var(--muted);font-size:12.5px}
+.scan-heading .trace-options{flex:1 1 300px}
+#scan-replay .command code{min-width:0}
+@media(max-width:930px){
+ .impact-body{grid-template-columns:1fr}
+ .impact-journal{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 20px;border:0;border-bottom:1px solid var(--kd-line)}
+ .impact-journal .eyebrow{grid-column:1/-1}
+ #event-note,#event-sql{margin:0}
+ .impact-stats{grid-column:1/-1;justify-content:space-around;gap:10px;text-align:center}
+}
+@media(max-width:570px){
+ .impact-map,.impact-journal{padding:16px 13px}
+ .impact-journal{display:block}
+ #event-sql{margin:7px 0}
+ #event-note{font-size:13px;margin-bottom:10px}
+ .impact-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+ .impact-stats small{font-size:11px;display:block}
+ #impact-paths{grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+ .impact-path{grid-template-columns:minmax(0,1fr);gap:22px}
+ .impact-path button{padding:5px;gap:0}
+ .impact-path button:before{content:"↓";right:0;bottom:100%;height:23px;line-height:22px;width:100%;font-size:15px}
+ .impact-path small{font-size:11px}
+ #impact-preview .trace-options button{min-height:37px}
+ .scan-heading button{font-size:12px}
+}
+
+#track-how{margin-top:13px;font-size:13px}
+#track-how summary{color:var(--kd-accent)}
+#track-how>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px 30px;padding:18px 0}
+#track-how h3{font-size:15px;margin:0}
+#track-how p{color:var(--muted);margin:6px 0}
+#local-timing{font-size:12px}

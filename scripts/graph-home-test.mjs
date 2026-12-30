@@ -9,6 +9,34 @@ export async function checkGraph(page,width,offline=false){
  await fits();
  assert.equal(await page.locator('#trace-lines path').count(),5);
  if(offline)await page.screenshot({path:'target/front-'+width+'.png'});
+ await page.click('#track-how summary');
+ assert.match(await page.textContent('#local-timing'),/SQLite/);
+ await fits();
+ await page.click('#track-how summary');
+ const preview=JSON.parse(readFileSync('web/impact-validation.json','utf8'));
+ assert.equal(await page.textContent('#impact-runs'),'3');
+ assert.equal(await page.textContent('#impact-reuse'),'1');
+ assert.equal(await page.textContent('#impact-cells'),'3');
+ assert.match(await page.textContent('#impact-result'),/regional.sales/);
+ await page.locator('[data-node=overview]').press('Enter');
+ assert.match(await page.textContent('#impact-result'),/overview.total/);
+ for(const key of ['label','noop','unchanged','update']){
+  await page.click('[data-event='+key+']');
+  const data=preview.journal.scenarios[key];
+  assert.equal(await page.textContent('#impact-runs'),String(data.executed));
+  assert.equal(await page.textContent('#impact-reuse'),String(data.reused));
+  assert.equal(await page.textContent('#impact-cells'),String(data.changed_cells));
+  for (const q of data.queries)assert.equal(await page.getAttribute('[data-node='+q.name+']','class'),q.status);
+  await fits();
+ }
+ for(const [key,data] of [['wide',preview.sqlite[0]],['limit',preview.sqlite[1]],['pg',preview.pg]]){
+  await page.click('[data-pool='+key+']');
+  const ms=data.median_ms||data.elapsed_ms;
+  assert.equal(await page.textContent('#speedup'),fmt(ms[1]/ms[4])+'×');
+  assert.deepEqual(await page.locator('.scan-row b').allTextContents(),[1,4].map(k=>fmt(ms[k]/1000)+' sn'));
+  assert.equal(await page.getAttribute('#timings','href'),'impact-validation.json');
+  await fits();
+ }
  await page.click('[data-scope=both]');
  assert.equal(await page.locator('#trace-sources button').count(),1);
  assert.match(await page.textContent('#trace-sources'),/#102/);

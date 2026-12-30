@@ -1,3 +1,4 @@
+import './impact-data.mjs';
 // Vercel serves the committed site without native build dependencies.
 // Keep the ZIP bundle's local download links intact for offline users.
 import {cpSync, readFileSync, writeFileSync} from 'node:fs';

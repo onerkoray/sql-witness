@@ -4,8 +4,15 @@ const translations={
  scanRun:"Paralel karşılaştırmayı bilgisayarında çalıştır",
  scanSteps:"Kaynak arşivini çıkar ve Windows uygulamasını ana klasörüne koy. Bu komutu Python 3.10 veya üzeri ile PowerShell’de çalıştır. Test geçici bir SQLite veritabanı oluşturur. Tek ve dört işçiyle yapılan analizlerin tüm sonuçlarını karşılaştırır.",
  scanFlags:"Kendi audit veya postgres sorgunda --explain ile birlikte --scan-workers 4 kullan. Her işçi SQLite’ta özel bir kopyayla, PostgreSQL’de aynı anlık görüntüyü kullanan ayrı bir salt okunur bağlantıyla çalışır. Varsayılan tek işçidir.",
- graphHero:"İki sorguyu hangi kayıtlar etkiliyor?",
- graphLede:"Bir kaydı seç ve o kayıt olmadan iki sorgunun hangi sonucu vereceğini gör.",
+ trackHow:"PostgreSQL ve SQLite’ta artımlı takip nasıl çalışıyor?",
+ pgTrackNote:"Son ölçümden beri kaydedilen işlemleri oku. Tetikleyici her yazma ifadesi için bir olay ekler. Yalnızca değişen tabloya bağlı sorguların yeniden çalışması gerekir.",
+ journalSetup:"Örnek günlük kurulumu ↗",
+ liteTrackNote:"Tablo içeriği taranarak değişiklikler saptanır. Girdileri ve tanımları aynı kalan sorguların sonuçları yeniden kullanılır. Her iki yöntem de sonuç özetlerini yerel olarak saklar.",
+ impactTitle:"Sorgular arası etki",devLabel:"0.16.0 önizlemesi",pgJournal:"PostgreSQL değişiklik günlüğü",
+ updateAmount:"Tutarı değiştir",addLabel:"Etiket ekle",sameValue:"Aynı değeri yaz",noEvent:"Değişiklik yok",
+ reruns:"Yenilenen",reuse:"Tekrar kullanılan",cellDelta:"Değişen hücre",runData:"Ölçümler ↗",devGuide:"Önizleme rehberi ↗",
+ graphHero:"Bir değişiklik hangi sonuçlara ulaşır?",
+ graphLede:"İki milyon siparişle kaydedilen PostgreSQL deneyini incele. Bir değişiklik seç ve etkilediği sorguları takip et.",
  graphTitle:"Kayıt kökeni",balances:"Hareketli bakiye",discount:"Satış indirimi",large:"100.000 kayıt",
  allSources:"Tümü",bothSources:"Ortak",oneSource:"Tek sorgu",minSet:"En küçük küme",openTrace:"Raporu aç ↗",
  parallelTitle:"Paralel kaynak taraması",largeReport:"100.000 kayıtlık rapor ↗",timings:"Ham ölçümler ↗",
@@ -295,6 +302,7 @@ $('#sale-reset').onclick=()=>{
  drawCauses();
 };
 function translate(){
+ impactDemo.render(locale);
  lineageDemo.render(locale);
  drawScreen();
  drawCauses();

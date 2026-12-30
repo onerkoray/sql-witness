@@ -33,6 +33,8 @@
 <script src="vendor/sql-asm.js" defer></script>
 <script src="preview-data.js" defer></script>
 <script src="graph-data.js" defer></script>
+<script src="impact-data.js" defer></script>
+<script src="impact.js" defer></script>
 <script src="graph.js" defer></script>
 <script src="app.js" defer></script>
 </head>
@@ -47,9 +49,62 @@
 <a class="icon" href="downloads/SQL-Witness-0.15.0-source.zip" download id="source" aria-label="Download source" title="Download source"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 6-6 6 6 6m10-12 6 6-6 6m-3-15-4 18"/></svg></a>
 </div></header>
 <main>
-<div class="intro"><div><h1 data-t="graphHero">Which records affect each query?</h1>
-<p data-t="graphLede">Select a record to see what each query would return without it.</p></div>
+<div class="intro"><div><h1 data-t="graphHero">How far does one change travel?</h1>
+<p data-t="graphLede">Explore a recorded PostgreSQL run across two million orders. Select a change, then follow the queries it affects.</p></div>
 <a class="download btn" href="downloads/SQL-Witness-0.15.0-Windows-x64.zip" download><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 1v12m-5-5 5 5 5-5M2 13v4h16v-4"/></svg><span data-t="download">Windows x64</span> <small>v0.15.0</small></a></div>
+<section id="impact-preview" aria-labelledby="impact-title">
+<div class="trace-head">
+<div class="impact-title"><h2 id="impact-title" data-t="impactTitle">Cross-query impact</h2><span data-t="devLabel">0.16.0 preview</span></div>
+<div class="trace-options">
+<button data-event="update" aria-pressed="true" data-t="updateAmount">Update amount</button>
+<button data-event="label" aria-pressed="false" data-t="addLabel">Add label</button>
+<button data-event="noop" aria-pressed="false" data-t="sameValue">Write same value</button>
+<button data-event="unchanged" aria-pressed="false" data-t="noEvent">No changes</button>
+</div></div>
+<div class="impact-body">
+<div class="impact-journal"><span class="eyebrow" data-t="pgJournal">PostgreSQL change log</span>
+<code id="event-sql"></code>
+<p id="event-note"></p>
+<div class="impact-stats" aria-live="polite">
+<div><b id="impact-runs"></b><small data-t="reruns">Recomputed</small></div>
+<div><b id="impact-reuse"></b><small data-t="reuse">Reused</small></div>
+<div><b id="impact-cells"></b><small data-t="cellDelta">Changed cells</small></div>
+</div></div>
+<div class="impact-map">
+<div id="impact-paths"></div>
+<div id="impact-result" role="status"></div>
+</div></div>
+<div class="trace-bottom"><p id="impact-context"></p>
+<a href="impact-validation.json" data-t="runData">Run data ↗</a>
+<a href="https://github.com/onerkoray/sql-witness/blob/feature/incremental-impact/IZLEME.md#postgresql" data-t="devGuide">Preview guide ↗</a>
+</div></section>
+<details id="track-how">
+<summary data-t="trackHow">How incremental tracking works in PostgreSQL and SQLite</summary>
+<div>
+<section><h3>PostgreSQL · pg-track</h3>
+<p data-t="pgTrackNote">Read committed events since the last checkpoint. A statement trigger logs each write. Only queries that depend on a changed table need to run again.</p>
+<a href="https://github.com/onerkoray/sql-witness/blob/feature/incremental-impact/examples/pg-journal.sql" data-t="journalSetup">Example journal setup ↗</a></section>
+<section><h3>SQLite · track</h3>
+<p data-t="liteTrackNote">Scan table contents to check for changes. Reuse the results of queries with identical inputs and definitions. Both modes store local result fingerprints.</p>
+<small id="local-timing"></small></section>
+</div>
+</details>
+<section id="parallel-scan" aria-labelledby="parallel-title">
+<div class="scan-copy"><h2 id="parallel-title" data-t="parallelTitle">Parallel source screening</h2>
+<p id="scan-summary"></p>
+<div class="scan-links"><a href="parallel.html#lin-map" data-t="largeReport">100,000-row report ↗</a><a id="timings" href="impact-validation.json" data-t="timings">Raw timings ↗</a></div>
+</div>
+<div class="scan-chart">
+<div class="scan-heading"><div class="trace-options"><button data-pool="pg" aria-pressed="true">PG · 2M</button><button data-pool="wide" aria-pressed="false">SQLite · 2M</button><button data-pool="limit" aria-pressed="false">SQLite · 4M</button><button data-pool="sqlite" aria-pressed="false">100,000</button><button data-pool="sqlite_limit" aria-pressed="false">262,144</button></div><b id="speedup"></b></div>
+<div class="scan-row"><span data-t="oneWorker">1 worker</span><div><i></i></div><b></b></div>
+<div class="scan-row"><span data-t="fourWorkers">4 workers</span><div><i></i></div><b></b></div>
+<small id="scan-context"></small></div>
+<details id="scan-replay"><summary data-t="scanRun">Run the parallel comparison locally</summary>
+<p id="scan-steps">Extract the source archive and place the Windows executable in its root. Run this in PowerShell with Python 3.10 or later. The test creates a temporary SQLite database and compares the full results from one and four workers.</p>
+<div class="command"><code id="scan-command"></code><button id="scan-copy" data-t="copyCmd">Copy</button></div>
+<p data-t="scanFlags">For your own audit or postgres query, add --scan-workers 4 to --explain. Each worker uses a private copy in SQLite or a separate read-only connection to the same PostgreSQL snapshot. The default is one worker.</p>
+</details>
+</section>
 <section id="lineage-graph" aria-labelledby="graph-title">
 <div class="trace-head"><h2 id="graph-title" data-t="graphTitle">Record lineage</h2>
 <div class="trace-options">
@@ -74,22 +129,6 @@
 </div>
 </div>
 <div class="trace-bottom"><p role="status" id="trace-outcome"></p><button id="trace-reset" data-t="reset">Reset</button><a href="graph.html#lin-map" id="trace-report" data-t="openTrace">Full report ↗</a></div>
-</section>
-<section id="parallel-scan" aria-labelledby="parallel-title">
-<div class="scan-copy"><h2 id="parallel-title" data-t="parallelTitle">Parallel source screening</h2>
-<p id="scan-summary"></p>
-<div class="scan-links"><a href="parallel.html#lin-map" data-t="largeReport">100,000-row report ↗</a><a href="parallel-validation.json" data-t="timings">Raw timings ↗</a></div>
-</div>
-<div class="scan-chart">
-<div class="scan-heading"><div class="trace-options"><button data-pool="sqlite" aria-pressed="true">100,000</button><button data-pool="sqlite_limit" aria-pressed="false">262,144</button></div><b id="speedup"></b></div>
-<div class="scan-row"><span data-t="oneWorker">1 worker</span><div><i></i></div><b></b></div>
-<div class="scan-row"><span data-t="fourWorkers">4 workers</span><div><i></i></div><b></b></div>
-<small id="scan-context"></small></div>
-<details id="scan-replay"><summary data-t="scanRun">Run the parallel comparison locally</summary>
-<p data-t="scanSteps">Extract the source archive and place the Windows executable in its root. Run this in PowerShell with Python 3.10 or later. The test creates a temporary SQLite database and compares the full results from one and four workers.</p>
-<div class="command"><code id="scan-command"></code><button id="scan-copy" data-t="copyCmd">Copy</button></div>
-<p data-t="scanFlags">For your own audit or postgres query, add --scan-workers 4 to --explain. Each worker uses a private copy in SQLite or a separate read-only connection to the same PostgreSQL snapshot. The default is one worker.</p>
-</details>
 </section>
 <div class="demo-heading"><h2 data-t="title">Which orders did the query count?</h2><a class="preview-link" href="#causal-lab" data-t="previewLink">Find three records among 8,192 ↓</a></div>
 <p class="demo-lede" data-t="lede">Two queries can agree on the total and still count different rows. Try changing one amount.</p>
