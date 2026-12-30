@@ -1,0 +1,77 @@
+<style>
+#track-flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:center;margin:18px 0}
+#track-flow section{min-width:0}
+#track-flow button,#track-flow b{display:block;text-align:left;padding:10px 12px;width:100%;margin:6px 0;font:500 13px var(--kd-mono);overflow-wrap:anywhere}
+#track-flow b{background:var(--kd-bg);border-radius:var(--kd-radius)}
+#track-flow .current{border:1px solid var(--kd-accent);color:var(--kd-accent)}
+#track-flow button.affected,details[data-impact=true] summary::marker{color:var(--gold)}
+#track-flow i{color:var(--muted);font:20px var(--kd-sans)}
+#track-flow button:hover{border-color:var(--kd-accent)}
+#track-tools{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:16px}
+#track-tools select{max-width:min(100%,340px)}
+#track-tools label{display:flex;align-items:center;gap:6px}
+details[data-impact] a{color:var(--kd-accent)}
+details[data-impact] code{font-size:12px}
+details[data-impact] p{margin-bottom:6px}
+@media(max-width:620px){#track-flow{grid-template-columns:minmax(0,1fr);gap:4px}#track-flow i{transform:rotate(90deg);justify-self:center;line-height:1}}
+</style>
+<div id="track-tools">
+<select id="track-node" aria-label="Sorgu seç"></select>
+<label><input type="checkbox" id="changes"> Yalnızca sonucu değişenler</label>
+</div>
+<div id="track-flow" aria-live="polite">
+<section><small>Girdiler</small><div id="track-from"></div></section>
+<i aria-hidden="true">→</i>
+<section><small>Seçili sorgu</small><div id="track-current"></div></section>
+<i aria-hidden="true">→</i>
+<section><small>Bağlı sorgular</small><div id="track-to"></div></section>
+</div>
+</section>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ const byId=id=>document.getElementById(id);
+ const changes=byId('changes'),select=byId('track-node');
+ const nodes=[...document.querySelectorAll('details[data-impact]')];
+ const links=nodes.map(el=>[...el.querySelectorAll('a')].map(a=>byId(a.hash.slice(1))));
+ const affected=el=>el.dataset.impact==='true';
+ const focus=el=>{
+   select.value=el.id;
+   const from=byId('track-from'),to=byId('track-to'),current=byId('track-current');
+   [from,to,current].forEach(box=>box.replaceChildren());
+   const button=(box,target)=>{
+     const btn=document.createElement('button');
+     btn.textContent=target.dataset.name;
+     btn.className=box===current?'current':affected(target)?'affected':'';
+     btn.onclick=()=>{
+       if(target===el){el.open=true;el.scrollIntoView({block:'center'});el.querySelector('summary').focus();return}
+       if(target.hidden){changes.checked=false;filter()}
+       focus(target);
+     };
+     box.append(btn);
+   };
+   el.querySelectorAll('b').forEach(b=>from.append(b.cloneNode(true)));
+   links[nodes.indexOf(el)].forEach(n=>button(from,n));
+   button(current,el);
+   nodes.filter((n,i)=>links[i].includes(el)).forEach(n=>button(to,n));
+   if(!from.childElementCount)from.textContent='Sabit sonuç';
+   if(!to.childElementCount)to.textContent='Son çıktı';
+ };
+ const filter=()=>{
+   const current=byId(select.value);
+   select.replaceChildren();
+   nodes.forEach(n=>{
+     n.hidden=changes.checked&&!affected(n);
+     if(!n.hidden)select.add(new Option(n.dataset.name,n.id));
+   });
+   focus(current&&!current.hidden?current:byId(select.value));
+ };
+ changes.disabled=!nodes.some(affected);
+ changes.onchange=filter;
+ select.onchange=()=>focus(byId(select.value));
+ document.querySelectorAll('[data-impact] a').forEach(link=>link.onclick=()=>{
+   const el=byId(link.hash.slice(1));
+   changes.checked=false;filter();focus(el);el.open=true;
+ });
+ filter();
+});
+</script>

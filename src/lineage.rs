@@ -40,8 +40,8 @@ pub(crate) struct Selection {
     /// Açıklama için en çok kaç boş olmayan alt küme incelensin (varsayılan 255)
     #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(1..=65535))]
     pub(crate) explain_budget: Option<u32>,
-    /// Grup deneylerinden önce toplanacak kaynak adayı sayısı (1–262144)
-    #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(1..=262144))]
+    /// Grup deneylerinden önce toplanacak kaynak adayı sayısı (SQLite tek tamsayı anahtarıyla 1–4194304, diğerlerinde 1–262144)
+    #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(1..=4194304))]
     candidate_pool: Option<u32>,
     /// Kaynak grubu deneylerinin üst sınırı (varsayılan 127)
     #[arg(long,requires="candidate_pool",value_parser=clap::value_parser!(u32).range(3..=4095))]
@@ -96,7 +96,7 @@ impl Selection {
             })
             .transpose()
     }
-    fn parse_id(raw: &str) -> Result<Id> {
+    pub(super) fn parse_id(raw: &str) -> Result<Id> {
         let fields: Vec<Json> = serde_json::from_str(raw).context("Anahtar JSON dizisi olmalı")?;
         fields
             .into_iter()
@@ -239,13 +239,20 @@ pub(crate) struct Discovery {
 }
 impl Discovery {
     pub(crate) fn new(shape: &crate::focus::Shape, groups: &[Vec<Source>]) -> Self {
-        let [selects, unions, windows, recursive_ctes, grouped_windows] = shape.stats();
-        let [intersects, excepts, subqueries] = shape.extra_stats();
         let ids = groups
             .iter()
             .flatten()
             .map(|r| (r.name.clone(), r.id.clone()))
             .collect::<BTreeSet<_>>();
+        Self::from_matches(shape, ids.len(), ids)
+    }
+    pub(super) fn from_matches(
+        shape: &crate::focus::Shape,
+        matched: usize,
+        ids: BTreeSet<(String, Id)>,
+    ) -> Self {
+        let [selects, unions, windows, recursive_ctes, grouped_windows] = shape.stats();
+        let [intersects, excepts, subqueries] = shape.extra_stats();
         Self {
             selects,
             unions,
@@ -256,7 +263,7 @@ impl Discovery {
             recursive_ctes,
             grouped_windows,
             partition_filter: shape.partition_filter,
-            matched: ids.len(),
+            matched,
             sources: Vec::new(),
             ids,
         }

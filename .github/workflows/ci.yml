@@ -48,6 +48,8 @@ jobs:
           python3 -B scripts/causal_test.py "$exe"
           python3 -B scripts/screen_test.py "$exe"
           python3 -B scripts/parallel_test.py "$exe"
+          python3 -B scripts/track_test.py "$exe"
+          python3 -B scripts/track_scale.py "$exe" --size 8192
       - name: Check interactive lineage and redaction in Chrome
         if: runner.os == 'Linux'
         run: |

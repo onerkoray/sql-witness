@@ -114,7 +114,24 @@ impl Lineage {
         base: [&Table; 2],
         mut run: impl FnMut(&[Vec<&Source>]) -> Result<Vec<Option<[Table; 2]>>>,
     ) -> Result<()> {
-        let pool = rows.len();
+        let ids = self.narrow_ranges(rows.len(), keep, prioritized, base, |ranges| {
+            let groups = ranges
+                .iter()
+                .map(|rs| rs.iter().flat_map(|r| &rows[r.clone()]).collect())
+                .collect::<Vec<Vec<_>>>();
+            run(&groups)
+        })?;
+        *rows = ids.into_iter().map(|i| rows[i].clone()).collect();
+        Ok(())
+    }
+    pub(crate) fn narrow_ranges(
+        &mut self,
+        pool: usize,
+        keep: usize,
+        prioritized: &mut usize,
+        base: [&Table; 2],
+        mut run: impl FnMut(&[Vec<Range<usize>>]) -> Result<Vec<Option<[Table; 2]>>>,
+    ) -> Result<Vec<usize>> {
         let mut report = Report {
             method: "paired_group_exclusion",
             pool,
@@ -127,22 +144,14 @@ impl Lineage {
         };
         if pool <= keep {
             self.screening = Some(report);
-            return Ok(());
+            return Ok((0..pool).collect());
         }
         let mut probes = 0;
         let mut probe =
             |context: &[Range<usize>], ranges: Vec<Range<usize>>| -> Result<Vec<Signals>> {
                 let groups = ranges
                     .into_iter()
-                    .map(|range| {
-                        context
-                            .iter()
-                            .cloned()
-                            .chain([range])
-                            .flatten()
-                            .map(|i| &rows[i])
-                            .collect()
-                    })
+                    .map(|range| context.iter().cloned().chain([range]).collect())
                     .collect::<Vec<Vec<_>>>();
                 let replies = run(&groups)?;
                 anyhow::ensure!(replies.len() == groups.len(), "Eksik grup deneyi");
@@ -209,8 +218,7 @@ impl Lineage {
             }
         }
         *prioritized = ids.iter().filter(|&&i| i < *prioritized).count();
-        *rows = ids.into_iter().map(|i| rows[i].clone()).collect();
         self.screening = Some(report);
-        Ok(())
+        Ok(ids)
     }
 }

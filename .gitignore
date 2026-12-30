@@ -3,6 +3,9 @@ __pycache__/
 *.sqlite*
 *.db
 *.db-*
+*.swtrack
+*.swtrack.lock
+*.swtrack.*.tmp
 node_modules/
 /web/downloads/
 /oss-preview/

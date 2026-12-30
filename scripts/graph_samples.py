@@ -1,4 +1,4 @@
-"""Generate a pair of examples and a group-only effect for the browser regression tests."""
+"""Generate lineage and cross-query examples for the browser regression tests."""
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,6 +14,13 @@ def generate(exe):
     folder.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as directory:
         temp = Path(directory)
+        db = temp / 'orders.sqlite'
+        with closing(sqlite3.connect(db)) as con:
+            con.executescript((ROOT / 'examples/orders.sql').read_text(encoding='utf8'))
+        report = temp / 'track.html'
+        subprocess.run([exe, 'track', '--db', db, '--manifest', ROOT / 'examples/track.json',
+                        '--source', 'orders=[102]', '--html', report], check=True, stdout=subprocess.DEVNULL)
+        (folder / report.name).write_bytes(report.read_bytes())
         for name, fixture, key, focus, column, extra in [
             ('window', 'window', 'seq', '[102]', 'balance', ['--show-keys']),
             ('joint', 'causes', 'id', '[1]', 'total',

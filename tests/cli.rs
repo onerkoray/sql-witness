@@ -1953,3 +1953,68 @@ fn scan_workers_are_bounded_and_require_explanation() {
         assert!(out.stdout.is_empty());
     }
 }
+
+#[test]
+fn wide_scan_prioritizes_filtered_keys_and_replays_with_full_results() {
+    let left = "SELECT 1 id, count(*) n FROM orders WHERE id=102";
+    let right = "SELECT 1 id, count(*)*2 n FROM orders WHERE id=102";
+    let value = report(
+        audit(
+            left,
+            right,
+            &[
+                "--lineage",
+                "--key",
+                "id",
+                "--focus",
+                "[1]",
+                "--column",
+                "n",
+                "--explain",
+                "--candidate-pool",
+                "4194304",
+                "--trace-rows",
+                "1",
+                "--scan-workers",
+                "2",
+                "--show-keys",
+            ],
+        ),
+        0,
+    );
+    let graph = &value["lineage"];
+    assert_eq!(graph["screening"]["pool"], 3);
+    assert_eq!(graph["sources"][0]["id"][0], 102);
+    assert_eq!(graph["explanation"]["minimum_size"], 1);
+    assert_eq!(graph["explanation"]["replayed"], true);
+}
+
+#[test]
+fn wide_scan_fails_closed_on_unsupported_pools() {
+    let orders = "SELECT 1 id, count(*) n FROM orders";
+    let labels = "SELECT 1 id, count(*) n FROM labels";
+    for (a, b, cap) in [
+        (labels, labels, "262145"),
+        (orders, labels, "3000000"),
+        (orders, orders, "4194305"),
+    ] {
+        let out = audit(
+            a,
+            b,
+            &[
+                "--lineage",
+                "--key",
+                "id",
+                "--focus",
+                "[1]",
+                "--column",
+                "n",
+                "--explain",
+                "--candidate-pool",
+                cap,
+            ],
+        );
+        assert_eq!(out.status.code(), Some(2));
+        assert!(out.stdout.is_empty());
+    }
+}

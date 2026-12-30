@@ -94,6 +94,15 @@ if (any(not row["parallel_snapshot_equal"] for row in pg)
         or parallel["postgres"] != [{k:r[k] for k in ("engine","server","read_only","tls_verified",
             "snapshot_during_commit","parallel_snapshot_equal","screening")} for r in pg]):
     raise SystemExit("PostgreSQL parallel checks are missing or stale")
+tracking = json.loads((root / "tracking-validation.json").read_text(encoding="utf-8"))
+for run, size in zip(tracking["screening"], [2000000,4194304], strict=True):
+    if (run["engine"] != engine or run["pool"] != size or run["minimum"] != 3
+            or not run["serial_parallel_equal"] or not run["source_unchanged"]):
+        raise SystemExit(f"Missing wide SQLite validation for {size}")
+run = tracking["incremental"]
+if (run["engine"] != engine or run["sales_rows"] != 2000000 or run["unchanged"]["reused"] != 4
+        or run["one_update"]["changed_cells"] != 3 or run["one_exclusion"]["affected"] != 3):
+    raise SystemExit("Missing incremental SQLite validation")
 reports=[(name+"-validation.json",name+"-validation.json") for name in ("effects","causal","screen","shapley","parallel")]
 for name in ["Graph","Graph-Joint","Parallel"]:
     reports.append((f"SQL-Witness-{name}.html",name.lower()+".html"))
@@ -111,7 +120,7 @@ for src, dest in reports+[("scale-sqlite.json","scale-sqlite.json"), ("scale-pos
     if (root / src).read_bytes() != (root / "web" / dest).read_bytes():
         raise SystemExit(f"Stale site asset {dest}")
 common = ["LICENSE", "SQL-Witness-Tree.html", "SQL-Witness-Tree-Postgres.html", "load-sqlite.json", "load-postgres.json", "PERFORMANS.md", "SQL-Witness-Stages-Postgres.html", "stages-validation.json", "SQL-Witness-Postgres.html", "SQL-Witness-Focus.html", "focus-validation.json", "SQL-Witness-Window.html", "SQL-Witness-Lineage.html", "VERI-KOKENI.md", "lineage-validation.json", "POSTGRESQL.md", "postgres-validation.json", "SQL-Witness-Audit.html", "AUDIT.md", "benchmark.json", "KARSILASTIRMA.md", "README.md", "FAZLAR.md", "validation.json", "SQL-Witness-Demo.html", "examples"]
-common.extend(["NEDENSELLIK.md","scale-sqlite.json", "scale-postgres.json"])
+common.extend(["IZLEME.md","tracking-validation.json","NEDENSELLIK.md","scale-sqlite.json", "scale-postgres.json"])
 common.extend(src for src,_ in reports)
 source = common + ["vercel.json", ".vercelignore", ".gitattributes", "src", "tests", ".github", "scripts", ".gitignore", "web", "Cargo.lock", "Cargo.toml",
                    "build-windows.ps1", "verify.py", "benchmark.py", "katkilar.py", "test_katkilar.py", "package.json", "package-lock.json"]

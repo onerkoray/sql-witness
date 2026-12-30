@@ -804,13 +804,14 @@ dependencies = [
 
 [[package]]
 name = "sql-witness"
-version = "0.15.0"
+version = "0.16.0-dev.1"
 dependencies = [
  "anyhow",
  "base64",
  "clap",
  "postgres",
     "rand",
+ "ring",
  "rusqlite",
  "rustls",
  "serde",

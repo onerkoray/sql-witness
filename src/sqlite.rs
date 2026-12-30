@@ -12,6 +12,8 @@ use std::{
 };
 #[derive(Default)]
 pub struct Dependencies {
+    pub direct: BTreeSet<String>,
+    pub accessors: BTreeSet<String>,
     pub columns: BTreeMap<String, BTreeSet<String>>,
     pub functions: BTreeSet<String>,
 }
@@ -84,13 +86,16 @@ fn plan(db: &Connection, sql: &str) -> Result<Vec<String>> {
 }
 
 pub fn start(db: &mut Connection) -> Result<()> {
+    start_with_timeout(db, 60)
+}
+pub fn start_with_timeout(db: &mut Connection, seconds: u64) -> Result<()> {
     db.execute_batch(
         "PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY;",
     )?;
     let start = Instant::now();
     db.progress_handler(
         10000,
-        Some(move || start.elapsed() > Duration::from_secs(60)),
+        Some(move || start.elapsed() > Duration::from_secs(seconds)),
     )?;
     Ok(())
 }
@@ -106,55 +111,66 @@ pub fn guard_reads(db: &mut Connection, strict: bool, reads: Option<Reads>) -> R
 
 // Replace the observer on an already guarded connection without reissuing PRAGMA.
 pub fn watch_reads(db: &mut Connection, strict: bool, reads: Option<Reads>) -> Result<()> {
-    db.authorizer(Some(move |ctx: AuthContext<'_>| match ctx.action {
-        AuthAction::Read {
-            table_name,
-            column_name,
-        } => {
-            if let Some(list) = &reads {
-                let Ok(mut tables) = list.lock() else {
-                    return Authorization::Deny;
-                };
-                let fields = tables.columns.entry(table_name.to_owned()).or_default();
-                if !column_name.is_empty() {
-                    fields.insert(column_name.to_owned());
+    db.authorizer(Some(move |ctx: AuthContext<'_>| {
+        if let (Some(list), Some(owner)) = (&reads, ctx.accessor) {
+            let Ok(mut info) = list.lock() else {
+                return Authorization::Deny;
+            };
+            info.accessors.insert(owner.to_owned());
+        }
+        match ctx.action {
+            AuthAction::Read {
+                table_name,
+                column_name,
+            } => {
+                if let Some(list) = &reads {
+                    let Ok(mut tables) = list.lock() else {
+                        return Authorization::Deny;
+                    };
+                    if ctx.accessor.is_none() {
+                        tables.direct.insert(table_name.to_owned());
+                    }
+                    let fields = tables.columns.entry(table_name.to_owned()).or_default();
+                    if !column_name.is_empty() {
+                        fields.insert(column_name.to_owned());
+                    }
                 }
+                Authorization::Allow
             }
-            Authorization::Allow
-        }
-        AuthAction::Select | AuthAction::Recursive => Authorization::Allow,
-        AuthAction::Function { function_name }
-            if (!strict
-                || !matches!(
-                    function_name.to_ascii_lowercase().as_str(),
-                    "changes"
-                        | "total_changes"
-                        | "last_insert_rowid"
-                        | "date"
-                        | "datetime"
-                        | "time"
-                        | "strftime"
-                        | "julianday"
-                        | "unixepoch"
-                        | "timediff"
-                        | "current_timestamp"
-                        | "current_time"
-                        | "current_date"
-                ))
-                && !matches!(
-                    function_name.to_ascii_lowercase().as_str(),
-                    "load_extension" | "writefile" | "readfile" | "random" | "randomblob"
-                ) =>
-        {
-            if let Some(list) = &reads {
-                let Ok(mut info) = list.lock() else {
-                    return Authorization::Deny;
-                };
-                info.functions.insert(function_name.to_owned());
+            AuthAction::Select | AuthAction::Recursive => Authorization::Allow,
+            AuthAction::Function { function_name }
+                if (!strict
+                    || !matches!(
+                        function_name.to_ascii_lowercase().as_str(),
+                        "changes"
+                            | "total_changes"
+                            | "last_insert_rowid"
+                            | "date"
+                            | "datetime"
+                            | "time"
+                            | "strftime"
+                            | "julianday"
+                            | "unixepoch"
+                            | "timediff"
+                            | "current_timestamp"
+                            | "current_time"
+                            | "current_date"
+                    ))
+                    && !matches!(
+                        function_name.to_ascii_lowercase().as_str(),
+                        "load_extension" | "writefile" | "readfile" | "random" | "randomblob"
+                    ) =>
+            {
+                if let Some(list) = &reads {
+                    let Ok(mut info) = list.lock() else {
+                        return Authorization::Deny;
+                    };
+                    info.functions.insert(function_name.to_owned());
+                }
+                Authorization::Allow
             }
-            Authorization::Allow
+            _ => Authorization::Deny,
         }
-        _ => Authorization::Deny,
     }))?;
 
     Ok(())

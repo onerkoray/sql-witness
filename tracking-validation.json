@@ -1,0 +1,116 @@
+{
+  "platform": "Windows x64",
+  "scope": "local_synthetic",
+  "repeats": 1,
+  "screening": [
+    {
+      "engine": "sql-witness 0.16.0-dev.1",
+      "scope": "local_synthetic",
+      "database": "SQLite",
+      "pool": 2000000,
+      "known_sources": [
+        400000,
+        1000001,
+        1999997
+      ],
+      "retained": 10,
+      "minimum": 3,
+      "probes": 127,
+      "ordered_masks": 175,
+      "sampling": {
+        "absolute_bound": 32,
+        "additional_masks": 620,
+        "confidence": 0.95,
+        "interval_method": "hoeffding",
+        "permutations": 256,
+        "seed": 2026
+      },
+      "serial_parallel_equal": true,
+      "source_unchanged": true,
+      "elapsed_ms": {
+        "1": [
+          91762.22
+        ],
+        "4": [
+          33183.38
+        ]
+      },
+      "median_ms": {
+        "1": 91762.22,
+        "4": 33183.38
+      }
+    },
+    {
+      "engine": "sql-witness 0.16.0-dev.1",
+      "scope": "local_synthetic",
+      "database": "SQLite",
+      "pool": 4194304,
+      "known_sources": [
+        838860,
+        2097153,
+        4194301
+      ],
+      "retained": 10,
+      "minimum": 3,
+      "probes": 127,
+      "ordered_masks": 175,
+      "sampling": {
+        "absolute_bound": 32,
+        "additional_masks": 620,
+        "confidence": 0.95,
+        "interval_method": "hoeffding",
+        "permutations": 256,
+        "seed": 2026
+      },
+      "serial_parallel_equal": true,
+      "source_unchanged": true,
+      "elapsed_ms": {
+        "1": [
+          195299.88
+        ],
+        "4": [
+          71194.45
+        ]
+      },
+      "median_ms": {
+        "1": 195299.88,
+        "4": 71194.45
+      }
+    }
+  ],
+  "incremental": {
+    "engine": "sql-witness 0.16.0-dev.1",
+    "scope": "local_synthetic",
+    "database": "SQLite",
+    "sales_rows": 2000000,
+    "baseline": {
+      "elapsed_ms": 5020.42,
+      "executed": 4,
+      "reused": 0,
+      "affected": 0,
+      "changed_cells": 0
+    },
+    "unchanged": {
+      "elapsed_ms": 368.51,
+      "executed": 0,
+      "reused": 4,
+      "affected": 0,
+      "changed_cells": 0
+    },
+    "one_update": {
+      "elapsed_ms": 4855.15,
+      "executed": 3,
+      "reused": 1,
+      "affected": 3,
+      "changed_cells": 3
+    },
+    "one_exclusion": {
+      "elapsed_ms": 8489.84,
+      "executed": 3,
+      "reused": 0,
+      "affected": 3,
+      "changed_cells": 3
+    },
+    "checkpoint_bytes": 14884
+  }
+}

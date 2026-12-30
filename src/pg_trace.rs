@@ -164,6 +164,10 @@ pub(super) fn measure(
     } else {
         o.selection.pool(o.trace_rows)?
     };
+    ensure!(
+        limit <= 262_144,
+        "PostgreSQL için --candidate-pool en fazla 262144 olabilir"
+    );
     let params = target.iter().map(param).collect::<Vec<_>>();
     let mut tables = BTreeMap::new();
     let mut groups = vec![];

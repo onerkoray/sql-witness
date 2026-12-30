@@ -3,6 +3,10 @@
 pub(crate) mod lineage;
 #[path = "parallel.rs"]
 pub(crate) mod parallel;
+#[path = "track.rs"]
+pub(crate) mod track;
+#[path = "wide.rs"]
+mod wide;
 use crate::{Args, Policy, engine::Key, probe, sqlite};
 use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{
@@ -41,6 +45,9 @@ pub struct Options {
     /// Kaynak kayıt bütçesi. --focus eşleşmelerine öncelik verir. 0 deneyleri kapatır
     #[arg(long,default_value_t=8,value_parser=clap::value_parser!(u32).range(0..=16))]
     trace_rows: u32,
+    /// SQLite işlem süresi sınırı, saniye (1–1800)
+    #[arg(long, default_value_t=60, value_parser=clap::value_parser!(u64).range(1..=1800))]
+    timeout_seconds: u64,
     /// İncelenecek veri düzenlerinin üst sınırı
     #[arg(long,default_value_t=256,value_parser=clap::value_parser!(u32).range(1..=4096))]
     worlds: u32,
@@ -755,7 +762,7 @@ fn analyze(args: &Args, o: &Options) -> Result<Report> {
     } else {
         probe::snapshot(conn)?
     };
-    sqlite::start(&mut db)?;
+    sqlite::start_with_timeout(&mut db, o.timeout_seconds)?;
     if o.trace_rows == 0 {
         db.execute_batch("BEGIN;")?
     }
@@ -819,8 +826,6 @@ fn analyze(args: &Args, o: &Options) -> Result<Report> {
             valid(&db)?,
             "Başlangıç verisinde geçersiz yabancı anahtar var"
         );
-        let (mut rows, mut sampled, mut prioritized) =
-            sources(&mut db, &tables, o, &q, lineage.as_mut())?;
         // Clone the private snapshot, never reopen the live database.
         let mut replicas = Vec::new();
         for _ in 1..o.selection.workers() {
@@ -830,15 +835,30 @@ fn analyze(args: &Args, o: &Options) -> Result<Report> {
                 matches!(step, rusqlite::backup::StepResult::Done),
                 "Tarama kopyası alınamadı"
             );
-            sqlite::start(&mut copy)?;
+            sqlite::start_with_timeout(&mut copy, o.timeout_seconds)?;
             copy.execute_batch("PRAGMA foreign_keys=OFF;")?;
             sqlite::guard(&mut copy, true)?;
             ensure!(q.read(&copy)? == pair, "Tarama başlangıcı uyuşmuyor");
             sqlite::allow_trial(&mut copy)?;
             replicas.push(copy);
         }
+        let wide = o.selection.pool(o.trace_rows)? > 262_144;
+        let (mut rows, mut sampled, mut prioritized) = if wide {
+            wide::select(
+                &mut db,
+                &mut replicas,
+                &tables,
+                o,
+                &q,
+                lineage.as_mut().context("Veri kökeni gerekli")?,
+                &pair,
+            )?
+        } else {
+            sources(&mut db, &tables, o, &q, lineage.as_mut())?
+        };
         if let Some(graph) = &mut lineage
             && o.selection.screening()
+            && !wide
         {
             sampled |= rows.len() > o.trace_rows as usize;
             graph.narrow(

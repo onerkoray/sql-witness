@@ -32,13 +32,15 @@ def exercise(exe, size, repeats, report):
                  "--candidate-pool", str(size), "--screen-budget", "127", "--depth", "1",
                  "--worlds", "1", "--explain-budget", "175", "--shapley-samples", "256",
                  "--shapley-bound", "32", "--shapley-seed", "2026", "--show-keys"]
+        if size > 262144:
+            flags += ["--timeout-seconds","1100"]
         times = {1: [], 4: []}
         reference = None
         for turn in range(repeats):
             for workers in ([1, 4] if turn % 2 == 0 else [4, 1]):
                 command = flags + ["--scan-workers", str(workers)]
                 start = perf_counter()
-                data = json.loads(subprocess.check_output(command, timeout=180))
+                data = json.loads(subprocess.check_output(command, timeout=1200))
                 times[workers].append(round((perf_counter()-start)*1000, 2))
                 graph = data["lineage"]
                 assert graph.pop("scan_workers") == workers
@@ -53,7 +55,7 @@ def exercise(exe, size, repeats, report):
                 assert sha256(db.read_bytes()).digest() == original
         if report:
             subprocess.run(flags+["--scan-workers","4","--html",report],check=True,
-                           timeout=180,stdout=subprocess.DEVNULL)
+                           timeout=1200,stdout=subprocess.DEVNULL)
             assert sha256(db.read_bytes()).digest() == original
         return dict(engine=subprocess.check_output([exe,"--version"],text=True).strip(),
                     scope="local_synthetic",database="SQLite",pool=size,known_sources=marks,
@@ -71,6 +73,6 @@ if __name__ == "__main__":
     parser.add_argument("--repeats",type=int,default=1)
     parser.add_argument("--html",type=Path)
     args=parser.parse_args()
-    if not 1024 <= args.size <= 262144 or args.repeats < 1:
-        parser.error("Use 1024–262144 records and at least one repeat")
+    if not 1024 <= args.size <= 4194304 or args.repeats < 1:
+        parser.error("Use 1024–4194304 records and at least one repeat")
     print(json.dumps(exercise(args.exe.resolve(),args.size,args.repeats,args.html),indent=2))
