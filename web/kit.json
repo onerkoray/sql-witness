@@ -2,7 +2,7 @@
   "id": "sqlwitness",
   "offline": true,
   "title": "SQL Witness · Compare the rows behind a total",
-  "description": "Compare two SQL queries in SQLite or PostgreSQL. Trace a result to its source records and find the smallest set of selected records that explains a difference.",
+  "description": "Compare two SQL queries in SQLite or PostgreSQL. Explore an interactive lineage graph and scan up to 262,144 candidates to find records behind a difference.",
   "note": "The example runs on your device.",
   "csp": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'",
   "brand_href": "index.html",

@@ -49,13 +49,14 @@ def check():
             folder = Path(d)
             exe = folder / "sql-witness.exe"
             for label in ["Effects","Effects-Postgres","Sets","Sets-Postgres","Causes","Causes-Postgres",
-                          "Joint","Joint-Postgres","Screen","Screen-Postgres","Screen-Wide","Screen-Wide-Postgres"]:
+                          "Joint","Joint-Postgres","Screen","Screen-Postgres","Screen-Wide","Screen-Wide-Postgres",
+                          "Graph","Graph-Joint","Parallel"]:
                 assert site.read("web/"+label.lower()+".html")==dist.read("SQL-Witness-"+label+".html")
             assert site.read("web/effects-validation.json")==dist.read("effects-validation.json")
             assert site.read("web/causal-validation.json")==dist.read("causal-validation.json")
             causal = causal_test.sqlite(exe,publish=False,run_root=folder)
             assert causal["solutions"] == 4 and causal["joint_solutions"] == 2
-            for file in ["screen-validation.json","shapley-validation.json"]:
+            for file in ["screen-validation.json","shapley-validation.json","parallel-validation.json"]:
                 assert site.read("web/"+file) == dist.read(file)
             assert effects_test.sqlite(exe,publish=False,run_root=folder)["affected_cells"]==34
             assert subprocess.check_output([exe, "--version"], cwd=d).decode().strip() == "sql-witness " + version
@@ -123,6 +124,9 @@ def check():
             for side in ["before", "after"]:
                 assert site.read(f"web/pg-{side}.sql") == dist.read(f"examples/pg-{side}.sql")
             source.extractall(folder / "source")
+            parallel=json.loads(subprocess.check_output(
+                [sys.executable,"-B","scripts/parallel_test.py",exe],cwd=folder/"source",timeout=120))
+            assert parallel["serial_parallel_equal"] and parallel["engine"]=="sql-witness "+version
             for options,key in [([], "sqlite"), (["--wide"], "wide")]:
                 replay = json.loads(subprocess.check_output(
                     [sys.executable,"-B","scripts/screen_test.py",exe,*options],

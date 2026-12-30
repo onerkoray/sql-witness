@@ -1,4 +1,4 @@
-# SQL Witness 0.14.0 · Hangi incelemede hangi araç?
+# SQL Witness 0.15.0 · Hangi incelemede hangi araç?
 
 Bir raporu değiştirdikten sonra toplam tutuyor. Aynı siparişlerin aynı sayıda hesaba katıldığını ve küçük bir veri değişiminde toplamların hâlâ uyuşacağını kontrol etmek istiyorsun. SQL Witness bu iki soruyu birlikte inceler.
 

@@ -1,6 +1,6 @@
 [
   {
-    "engine": "sql-witness 0.14.0",
+    "engine": "sql-witness 0.15.0",
     "server": "PostgreSQL 19.0",
     "tls_verified": true,
     "untrusted_ca_rejected": true,
@@ -70,8 +70,9 @@
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 3278.93
+      "elapsed_ms": 2534.45
     },
+    "parallel_snapshot_equal": true,
     "stage_rows": 10005,
     "multistage": true,
     "focus_only": true,
@@ -84,7 +85,7 @@
     "partial_output_rejected": true
   },
   {
-    "engine": "sql-witness 0.14.0",
+    "engine": "sql-witness 0.15.0",
     "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
     "tls_verified": true,
     "untrusted_ca_rejected": true,
@@ -154,8 +155,9 @@
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 6487.31
+      "elapsed_ms": 3886.53
     },
+    "parallel_snapshot_equal": true,
     "stage_rows": 10005,
     "multistage": true,
     "focus_only": true,
@@ -168,7 +170,7 @@
     "partial_output_rejected": true
   },
   {
-    "engine": "sql-witness 0.14.0",
+    "engine": "sql-witness 0.15.0",
     "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
     "tls_verified": true,
     "untrusted_ca_rejected": true,
@@ -238,8 +240,9 @@
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 7498.74
+      "elapsed_ms": 3694.38
     },
+    "parallel_snapshot_equal": true,
     "stage_rows": 10005,
     "multistage": true,
     "focus_only": true,
@@ -252,7 +255,7 @@
     "partial_output_rejected": true
   },
   {
-    "engine": "sql-witness 0.14.0",
+    "engine": "sql-witness 0.15.0",
     "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
     "tls_verified": true,
     "untrusted_ca_rejected": true,
@@ -322,8 +325,9 @@
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 6823.72
+      "elapsed_ms": 3416.87
     },
+    "parallel_snapshot_equal": true,
     "stage_rows": 10005,
     "multistage": true,
     "focus_only": true,

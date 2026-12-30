@@ -537,6 +537,40 @@ td:last-child{color:var(--gold)}
  .track i,.track b{background:#111!important}
  details,.panel,.causal-record,.lin-node{break-inside:avoid}
 }
+#lin-map{border:1px solid var(--kd-line2);border-radius:var(--kd-radius-box);padding:18px;margin:18px 0;background:var(--kd-panel)}
+.map-head,.map-summary,.map-head>div{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.map-head,.map-summary{justify-content:space-between;gap:12px}
+#lin-map button[aria-pressed=true]{color:var(--kd-accent);border-color:currentColor;background:var(--kd-accent-bg)}
+#map-canvas{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);gap:12%;align-items:center;margin:20px 0;min-height:118px}
+#map-links{position:absolute;inset:0;width:100%;height:100%;fill:none;pointer-events:none}
+#map-links path{stroke:var(--kd-accent);stroke-width:1.65;opacity:.78}
+#map-links .new{stroke:var(--gold)}
+#map-links .grouped{stroke-dasharray:5 4}
+.highlight #map-links path:not(.active){opacity:.14}
+#map-links .active{stroke-width:3;opacity:1}
+.map-query{border:1px solid var(--kd-accent);background:var(--kd-accent-bg);border-radius:8px;padding:15px;color:var(--kd-accent);text-align:center}
+#map-after{color:var(--gold);background:var(--kd-amber-bg);border-color:currentColor}
+.map-query b,.map-query strong{display:block;color:var(--kd-text);font:500 13px var(--kd-mono);margin-top:5px}
+.map-query strong{font-size:clamp(14px,1.8vw,20px);font-weight:600}
+.map-query small{font-size:12px}
+#map-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;text-align:center}
+#map-rows button{font:500 13px var(--kd-mono);padding:8px;white-space:normal;overflow-wrap:anywhere}
+#map-count{font-size:13px;font-weight:550}
+#map-clear:disabled{cursor:default;color:var(--muted)}
+#lin-map #map-key{margin-bottom:0}
+@media(max-width:650px){
+ #lin-map{padding:10px}
+ #map-canvas{gap:6%;grid-template-columns:minmax(0,1fr) minmax(0,1.22fr) minmax(0,1fr)}
+ .map-query{padding:7px 3px}
+ #map-rows button,.map-query b,.map-query small{font-size:11px}
+ #map-rows button{padding:6px 3px;min-height:36px}
+ .map-head button,#map-clear{padding:7px;font-size:12px}
+}
+@media print{
+ #lin-map .map-head>div,#map-clear{display:none}
+ #map-rows button{display:block!important}
+ #lin-map{break-inside:avoid}
+}
 
 </style>
 <script>
@@ -604,7 +638,7 @@ td:last-child{color:var(--gold)}
 SEARCH o USING INTEGER PRIMARY KEY (rowid=?)</pre></div></section></main>
 <footer class="kd-foot">
 <span class="kd-by">Geliştiren <a href="https://korayoner.dev/koray-oner/">Koray Öner</a></span>
-<span class="kd-grow">SQL Witness 0.14.0 · Farkların beklenen iş kuralına uyup uymadığını inceleyin.</span>
+<span class="kd-grow">SQL Witness 0.15.0 · Farkların beklenen iş kuralına uyup uymadığını inceleyin.</span>
 <span>MIT</span>
 <a href="https://github.com/onerkoray/sql-witness">GitHub</a>
 <a class="kd-directory" href="https://oss.korayoner.dev/#sqlwitness">Açık kaynak projeleri</a>

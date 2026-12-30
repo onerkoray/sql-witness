@@ -1,6 +1,6 @@
 # SQL Witness · Bir veya daha fazla hücredeki farkı açıklama
 
-## Paralel kaynak taraması ve etki grafiği · 0.15.0-dev.1
+## Paralel kaynak taraması ve etki grafiği · 0.15.0
 
 `audit` ve `postgres` komutlarında `--explain --scan-workers 4` ile dört işçi kullanabilirsin. Varsayılan tek işçidir. Bir ile dört arasında seçim yap. `--candidate-pool` ile en çok 262.144 aday arasından seçim yapılabilir. Daraltma sonrasında en fazla 16 kayıt için açıklama aranır. Seçilenlerin dışındaki bir çözüm daha küçük olabilir.
 
@@ -16,8 +16,8 @@
 
 | Aday | Kip başına koşu | Tek işçi | Dört işçi |
 |---|---:|---:|---:|
-| 100.000 | 3 | 11,35 sn | 5,82 sn |
-| 262.144 | 1 | 20,58 sn | 12,77 sn |
+| 100.000 | 3 | 6,69 sn | 2,93 sn |
+| 262.144 | 1 | 17,38 sn | 7,78 sn |
 
 Süreler programın başlatılması ve JSON çıktısının okunması dahil yerel sentetik testlerin medyanlarıdır. Üst sınır deneyi tek ölçümdür. PostgreSQL 16–19 için 8.192 adayda iki kipin veri kökeni çıktıları karşılaştırıldı. [Ham sonuçlar](parallel-validation.json) üretim ortamı kapasitesini göstermez.
 

@@ -537,6 +537,40 @@ td:last-child{color:var(--gold)}
  .track i,.track b{background:#111!important}
  details,.panel,.causal-record,.lin-node{break-inside:avoid}
 }
+#lin-map{border:1px solid var(--kd-line2);border-radius:var(--kd-radius-box);padding:18px;margin:18px 0;background:var(--kd-panel)}
+.map-head,.map-summary,.map-head>div{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.map-head,.map-summary{justify-content:space-between;gap:12px}
+#lin-map button[aria-pressed=true]{color:var(--kd-accent);border-color:currentColor;background:var(--kd-accent-bg)}
+#map-canvas{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);gap:12%;align-items:center;margin:20px 0;min-height:118px}
+#map-links{position:absolute;inset:0;width:100%;height:100%;fill:none;pointer-events:none}
+#map-links path{stroke:var(--kd-accent);stroke-width:1.65;opacity:.78}
+#map-links .new{stroke:var(--gold)}
+#map-links .grouped{stroke-dasharray:5 4}
+.highlight #map-links path:not(.active){opacity:.14}
+#map-links .active{stroke-width:3;opacity:1}
+.map-query{border:1px solid var(--kd-accent);background:var(--kd-accent-bg);border-radius:8px;padding:15px;color:var(--kd-accent);text-align:center}
+#map-after{color:var(--gold);background:var(--kd-amber-bg);border-color:currentColor}
+.map-query b,.map-query strong{display:block;color:var(--kd-text);font:500 13px var(--kd-mono);margin-top:5px}
+.map-query strong{font-size:clamp(14px,1.8vw,20px);font-weight:600}
+.map-query small{font-size:12px}
+#map-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;text-align:center}
+#map-rows button{font:500 13px var(--kd-mono);padding:8px;white-space:normal;overflow-wrap:anywhere}
+#map-count{font-size:13px;font-weight:550}
+#map-clear:disabled{cursor:default;color:var(--muted)}
+#lin-map #map-key{margin-bottom:0}
+@media(max-width:650px){
+ #lin-map{padding:10px}
+ #map-canvas{gap:6%;grid-template-columns:minmax(0,1fr) minmax(0,1.22fr) minmax(0,1fr)}
+ .map-query{padding:7px 3px}
+ #map-rows button,.map-query b,.map-query small{font-size:11px}
+ #map-rows button{padding:6px 3px;min-height:36px}
+ .map-head button,#map-clear{padding:7px;font-size:12px}
+}
+@media print{
+ #lin-map .map-head>div,#map-clear{display:none}
+ #map-rows button{display:block!important}
+ #lin-map{break-inside:avoid}
+}
 
 </style>
 <script>
@@ -610,6 +644,23 @@ td:last-child{color:var(--gold)}
 <label id="lin-filter">Kaynak kaydı<select id="lin-source"></select></label>
 </div>
 <p id="lin-change" role="status"></p>
+<section id="lin-map" aria-labelledby="map-title" hidden>
+<div class="map-head"><h3 id="map-title">Sorgular arası etki grafiği</h3>
+<div role="group" aria-label="Kaynakları süz">
+<button type="button" data-view="all" aria-pressed="true">Tümü</button>
+<button type="button" data-view="both" aria-pressed="false">Ortak</button>
+<button type="button" data-view="one" aria-pressed="false">Tek sorgu</button>
+<button type="button" data-view="solution" aria-pressed="false">Çözüm kümesi</button>
+</div></div>
+<div id="map-canvas">
+<svg aria-hidden="true" id="map-links"></svg>
+<div id="map-before" class="map-query"></div>
+<div id="map-rows"></div>
+<div id="map-after" class="map-query"></div>
+</div>
+<div class="map-summary"><span id="map-count" role="status"></span><button type="button" id="map-clear">Seçimi temizle</button></div>
+<p id="map-key">Bir kaydı seçerek iki sorgudaki etkisini incele. Düz çizgi tek başına, kesikli çizgi yalnızca bir grupla gözlenen etkiyi gösterir. Bağlantı olmaması bağımsızlık kanıtı değildir.</p>
+</section>
 <section id="causes" hidden>
 <h3 id="causal-title"></h3>
 <p id="causal-pool" hidden></p>
@@ -698,7 +749,7 @@ td:last-child{color:var(--gold)}
        });
      });
    }
-   picker.onchange=replay;replay();
+   picker.onchange=()=>{replay();if(view==='solution'){source.value='';draw()}};replay();
    const joint=reports.length>1?reports.map(r=>r.column+(r.goal==='equalize'?' eşitlensin':' ayrışsın')).join(' · ')+'. Sorumluluk tüm hedefler için ortaktır. Değişim ve paylar '+e.column+' sütununa aittir. ':'';
    get('causal-note').textContent=joint+'Yalnız seçilen kaynak kayıtları incelendi.'+
      (e.ties_truncated?' İlk 100 çözüm gösteriliyor.':'')+
@@ -793,10 +844,98 @@ td:last-child{color:var(--gold)}
  if(exclusion&&info.record_effects?.some(e=>e.action==='update')){
    get('lin-note').textContent='PostgreSQL üzerinde dışlama ve değer değişiklikleri salt okunur sorgularla benzetildi. Veritabanı değişmedi. Yazma kısıtları ve tetikleyiciler sınanmadı.';
  }
+ // Draw observed effects, never infer causality from SQL syntax or equal IDs.
+ const map=get('lin-map'), canvas=get('map-canvas'), mapRows=get('map-rows'), svg=get('map-links');
+ const mapQueries=[get('map-before'),get('map-after')];
+ const filters=[...map.querySelectorAll('[data-view]')];
+ let view='all';
+ function connect(){
+   svg.replaceChildren();
+   if(map.hidden)return;
+   const bounds=canvas.getBoundingClientRect();
+   const paths=document.createDocumentFragment();
+   for(const row of mapRows.querySelectorAll('button')){
+     const box=row.getBoundingClientRect();
+     for(const [i,targetNode] of mapQueries.entries()){
+       const kind=row.dataset.links[i];
+       if(kind==='0')continue;
+       const end=targetNode.getBoundingClientRect();
+       const x=(i?box.right:box.left)-bounds.left, y=box.top+box.height/2-bounds.top;
+       const ex=(i?end.left:end.right)-bounds.left, ey=end.top+end.height/2-bounds.top;
+       const mid=(x+ex)/2;
+       const line=document.createElementNS(svg.namespaceURI,'path');
+       line.setAttribute('d','M'+x+' '+y+' C'+mid+' '+y+' '+mid+' '+ey+' '+ex+' '+ey);
+       line.setAttribute('class',(i?'new':'old')+(kind==='2'?' grouped':'')+(row.getAttribute('aria-pressed')==='true'?' active':''));
+       paths.append(line);
+     }
+   }
+   svg.append(paths);
+ }
+ new ResizeObserver(connect).observe(canvas);
+ function drawMap(c){
+   map.hidden=!measured||!c||!info.sources.length;
+   if(map.hidden)return;
+   const explanation=info.explanation;
+   const report=explanation&&[explanation,...(explanation.additional||[])][Number(target.value)];
+   const solution=report?.solutions[get('causal-solution').value];
+   if(!solution&&view==='solution')view='all';
+   for(const b of filters){
+     b.hidden=b.dataset.view==='solution'&&!solution;
+     b.setAttribute('aria-pressed',String(b.dataset.view===view));
+   }
+   const selected=source.value===''?null:Number(source.value);
+   const links=info.sources.map(()=>[0,0]);
+   const direct=info.sources.map(()=>[null,null]);
+   c.effects.forEach((side,i)=>{
+     for(const e of side)for(const k of e.sources){
+       if(e.sources.length===1){links[k][i]=1;direct[k][i]=e.result}
+       else if(!links[k][i])links[k][i]=2;
+     }
+   });
+   const shared=links.filter(pair=>pair.every(Boolean)).length;
+   const unique=links.filter(pair=>pair.filter(Boolean).length===1).length;
+   const visible=links.map((_,k)=>k).filter(k=>view==='both'?links[k].every(Boolean):
+     view==='one'?links[k].filter(Boolean).length===1:view==='solution'?solution.sources.includes(k):true);
+   mapRows.replaceChildren();
+   if(!visible.length)node(mapRows,'span','Bu seçimde kayıt yok.');
+   for(const k of visible){
+     const btn=node(mapRows,'button',describe(k));
+     btn.type='button';btn.dataset.index=k;btn.dataset.links=links[k].join('');
+     btn.setAttribute('aria-pressed',String(k===selected));
+     const label=links[k].map((v,i)=>(i?'Yeni':'İlk')+' sorgu · '+['etki gözlenmedi','tekil etki','grup etkisi'][v]).join(', ');
+     btn.setAttribute('aria-label',describe(k)+' · '+label);
+     btn.title=label;
+     btn.onclick=()=>{
+       source.value=selected===k?'':String(k);
+       draw();
+       mapRows.querySelector('[data-index="'+k+'"]')?.focus({preventScroll:true});
+     };
+   }
+   const group=view==='solution'&&selected===null;
+   mapQueries.forEach((box,i)=>{
+     box.replaceChildren();
+     node(box,'small',i?'Yeni sorgu':'İlk sorgu');
+     node(box,'b',c.column);
+     const change=group?solution.result[i]:selected===null?null:direct[selected][i];
+     node(box,'strong',show(c.baseline[i])+(change?' → '+show(change):''));
+     if(group)node(box,'small','Küme çıkarılınca');
+     else if(selected!==null)node(box,'small',change?'Kayıt çıkarılınca':links[selected][i]?'Grup etkisi':'Etki gözlenmedi');
+   });
+   canvas.classList.toggle('highlight',selected!==null);
+   get('map-clear').disabled=selected===null&&view==='all';
+   get('map-count').textContent=visible.length+' / '+links.length+' kayıt · '+shared+' ortak · '+unique+' tek sorguda'+(info.scan_workers?' · '+info.scan_workers+' işçi':'');
+   connect();
+ }
+ for(const b of filters)b.onclick=()=>{
+   view=b.dataset.view;source.value='';draw();
+ };
+ get('map-clear').onclick=()=>{view='all';source.value='';draw();filters[0].focus({preventScroll:true})};
+
  function draw(){
    explain();
    listTrials();
    const c=info.cells[target.value];
+   drawMap(c);
    const changes=[];
    if(info.changed_origins.length)changes.push('Kaynak sütunu değişti · '+info.changed_origins.join(', '));
    if(c&&info.changed_effects.includes(Number(target.value)))changes.push('Bu hücreyi etkileyen kayıt kümeleri iki sorguda farklı.');
@@ -834,6 +973,7 @@ td:last-child{color:var(--gold)}
          btn.type='button';
          btn.setAttribute('aria-pressed',String(source.value===String(k)));
          btn.onclick=()=>{
+           view='all';
            source.value=source.value===String(k)?'':String(k);
            draw();
            panels.children[i].querySelectorAll('.lin-candidates button')[discovery.sources.indexOf(k)].focus({preventScroll:true});
@@ -892,7 +1032,7 @@ td:last-child{color:var(--gold)}
      }
    });
  }
- target.onchange=source.onchange=draw;draw();
+ target.onchange=source.onchange=()=>{view='all';draw()};draw();
 })();
 </script>
 </section>
@@ -1224,7 +1364,7 @@ td:last-child{color:var(--gold)}
 }</pre></details></main>
 <footer class="kd-foot">
 <span class="kd-by">Geliştiren <a href="https://korayoner.dev/koray-oner/">Koray Öner</a></span>
-<span class="kd-grow">SQL Witness 0.14.0 · SQLite</span>
+<span class="kd-grow">SQL Witness 0.15.0 · SQLite</span>
 <span>MIT</span>
 <a href="https://github.com/onerkoray/sql-witness">GitHub</a>
 <a class="kd-directory" href="https://oss.korayoner.dev/#sqlwitness">Açık kaynak projeleri</a>

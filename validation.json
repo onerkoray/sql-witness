@@ -1,5 +1,5 @@
 {
-  "engine": "sql-witness 0.14.0",
+  "engine": "sql-witness 0.15.0",
   "platform": "Windows AMD64",
   "oracle": {
     "seed": 9715,
@@ -16,13 +16,13 @@
   "workload": {
     "rows_per_side": 100000,
     "wall_ms": [
-      125.3,
-      75.1,
-      109.6,
-      78.8,
-      71.7
+      89.3,
+      67.9,
+      71.0,
+      73.0,
+      72.7
     ],
-    "median_ms": 78.8
+    "median_ms": 72.7
   },
   "wal": {
     "uncommitted_update_excluded": true,
@@ -31,7 +31,7 @@
   "large": {
     "rows_per_side": 1000000,
     "changed_id": 1000000,
-    "wall_ms": 841.2,
+    "wall_ms": 695.1,
     "partial_comparison_rejected": true
   },
   "atlas": [

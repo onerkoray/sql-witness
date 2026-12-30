@@ -1,6 +1,6 @@
 {
   "sqlite": {
-    "engine": "sql-witness 0.15.0-dev.1",
+    "engine": "sql-witness 0.15.0",
     "scope": "local_synthetic",
     "database": "SQLite",
     "pool": 100000,
@@ -25,23 +25,23 @@
     "source_unchanged": true,
     "elapsed_ms": {
       "1": [
-        11751.28,
-        11347.98,
-        9788.25
+        6691.12,
+        6757.15,
+        6524.03
       ],
       "4": [
-        5818.65,
-        6166.58,
-        3190.72
+        2911.58,
+        3056.82,
+        2930.42
       ]
     },
     "median_ms": {
-      "1": 11347.98,
-      "4": 5818.65
+      "1": 6691.12,
+      "4": 2930.42
     }
   },
   "sqlite_limit": {
-    "engine": "sql-witness 0.15.0-dev.1",
+    "engine": "sql-witness 0.15.0",
     "scope": "local_synthetic",
     "database": "SQLite",
     "pool": 262144,
@@ -66,173 +66,20 @@
     "source_unchanged": true,
     "elapsed_ms": {
       "1": [
-        20584.53
+        17379.08
       ],
       "4": [
-        12769.66
+        7779.3
       ]
     },
     "median_ms": {
-      "1": 20584.53,
-      "4": 12769.66
+      "1": 17379.08,
+      "4": 7779.3
     }
   },
   "postgres": [
     {
-      "engine": "sql-witness 0.15.0-dev.1",
-      "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
-      "read_only": true,
-      "tls_verified": true,
-      "snapshot_during_commit": true,
-      "parallel_snapshot_equal": true,
-      "screening": {
-        "pool": 8192,
-        "retained": 10,
-        "group_probes": 95,
-        "minimum": 3,
-        "ordered_masks": 175,
-        "space": 1023,
-        "estimates": {
-          "1777": {
-            "interval": [
-              7.274031343518761,
-              12.706437406481239
-            ],
-            "mean": 9.990234375,
-            "standard_error": 0.4420496210061043
-          },
-          "5321": {
-            "interval": [
-              7.244734468518761,
-              12.677140531481239
-            ],
-            "mean": 9.9609375,
-            "standard_error": 0.44172399427401926
-          },
-          "8189": {
-            "interval": [
-              7.332625093518761,
-              12.765031156481239
-            ],
-            "mean": 10.048828125,
-            "standard_error": 0.44269447026381453
-          }
-        },
-        "sampling": {
-          "absolute_bound": 32,
-          "additional_masks": 839,
-          "confidence": 0.95,
-          "interval_method": "hoeffding",
-          "permutations": 1024,
-          "seed": 2026
-        },
-        "elapsed_ms": 5592.94
-      }
-    },
-    {
-      "engine": "sql-witness 0.15.0-dev.1",
-      "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
-      "read_only": true,
-      "tls_verified": true,
-      "snapshot_during_commit": true,
-      "parallel_snapshot_equal": true,
-      "screening": {
-        "pool": 8192,
-        "retained": 10,
-        "group_probes": 95,
-        "minimum": 3,
-        "ordered_masks": 175,
-        "space": 1023,
-        "estimates": {
-          "1777": {
-            "interval": [
-              7.274031343518761,
-              12.706437406481239
-            ],
-            "mean": 9.990234375,
-            "standard_error": 0.4420496210061043
-          },
-          "5321": {
-            "interval": [
-              7.244734468518761,
-              12.677140531481239
-            ],
-            "mean": 9.9609375,
-            "standard_error": 0.44172399427401926
-          },
-          "8189": {
-            "interval": [
-              7.332625093518761,
-              12.765031156481239
-            ],
-            "mean": 10.048828125,
-            "standard_error": 0.44269447026381453
-          }
-        },
-        "sampling": {
-          "absolute_bound": 32,
-          "additional_masks": 839,
-          "confidence": 0.95,
-          "interval_method": "hoeffding",
-          "permutations": 1024,
-          "seed": 2026
-        },
-        "elapsed_ms": 5110.26
-      }
-    },
-    {
-      "engine": "sql-witness 0.15.0-dev.1",
-      "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
-      "read_only": true,
-      "tls_verified": true,
-      "snapshot_during_commit": true,
-      "parallel_snapshot_equal": true,
-      "screening": {
-        "pool": 8192,
-        "retained": 10,
-        "group_probes": 95,
-        "minimum": 3,
-        "ordered_masks": 175,
-        "space": 1023,
-        "estimates": {
-          "1777": {
-            "interval": [
-              7.274031343518761,
-              12.706437406481239
-            ],
-            "mean": 9.990234375,
-            "standard_error": 0.4420496210061043
-          },
-          "5321": {
-            "interval": [
-              7.244734468518761,
-              12.677140531481239
-            ],
-            "mean": 9.9609375,
-            "standard_error": 0.44172399427401926
-          },
-          "8189": {
-            "interval": [
-              7.332625093518761,
-              12.765031156481239
-            ],
-            "mean": 10.048828125,
-            "standard_error": 0.44269447026381453
-          }
-        },
-        "sampling": {
-          "absolute_bound": 32,
-          "additional_masks": 839,
-          "confidence": 0.95,
-          "interval_method": "hoeffding",
-          "permutations": 1024,
-          "seed": 2026
-        },
-        "elapsed_ms": 6760.0
-      }
-    },
-    {
-      "engine": "sql-witness 0.15.0-dev.1",
+      "engine": "sql-witness 0.15.0",
       "server": "PostgreSQL 19.0",
       "read_only": true,
       "tls_verified": true,
@@ -279,7 +126,160 @@
           "permutations": 1024,
           "seed": 2026
         },
-        "elapsed_ms": 4600.52
+        "elapsed_ms": 2534.45
+      }
+    },
+    {
+      "engine": "sql-witness 0.15.0",
+      "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
+      "read_only": true,
+      "tls_verified": true,
+      "snapshot_during_commit": true,
+      "parallel_snapshot_equal": true,
+      "screening": {
+        "pool": 8192,
+        "retained": 10,
+        "group_probes": 95,
+        "minimum": 3,
+        "ordered_masks": 175,
+        "space": 1023,
+        "estimates": {
+          "1777": {
+            "interval": [
+              7.274031343518761,
+              12.706437406481239
+            ],
+            "mean": 9.990234375,
+            "standard_error": 0.4420496210061043
+          },
+          "5321": {
+            "interval": [
+              7.244734468518761,
+              12.677140531481239
+            ],
+            "mean": 9.9609375,
+            "standard_error": 0.44172399427401926
+          },
+          "8189": {
+            "interval": [
+              7.332625093518761,
+              12.765031156481239
+            ],
+            "mean": 10.048828125,
+            "standard_error": 0.44269447026381453
+          }
+        },
+        "sampling": {
+          "absolute_bound": 32,
+          "additional_masks": 839,
+          "confidence": 0.95,
+          "interval_method": "hoeffding",
+          "permutations": 1024,
+          "seed": 2026
+        },
+        "elapsed_ms": 3886.53
+      }
+    },
+    {
+      "engine": "sql-witness 0.15.0",
+      "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
+      "read_only": true,
+      "tls_verified": true,
+      "snapshot_during_commit": true,
+      "parallel_snapshot_equal": true,
+      "screening": {
+        "pool": 8192,
+        "retained": 10,
+        "group_probes": 95,
+        "minimum": 3,
+        "ordered_masks": 175,
+        "space": 1023,
+        "estimates": {
+          "1777": {
+            "interval": [
+              7.274031343518761,
+              12.706437406481239
+            ],
+            "mean": 9.990234375,
+            "standard_error": 0.4420496210061043
+          },
+          "5321": {
+            "interval": [
+              7.244734468518761,
+              12.677140531481239
+            ],
+            "mean": 9.9609375,
+            "standard_error": 0.44172399427401926
+          },
+          "8189": {
+            "interval": [
+              7.332625093518761,
+              12.765031156481239
+            ],
+            "mean": 10.048828125,
+            "standard_error": 0.44269447026381453
+          }
+        },
+        "sampling": {
+          "absolute_bound": 32,
+          "additional_masks": 839,
+          "confidence": 0.95,
+          "interval_method": "hoeffding",
+          "permutations": 1024,
+          "seed": 2026
+        },
+        "elapsed_ms": 3694.38
+      }
+    },
+    {
+      "engine": "sql-witness 0.15.0",
+      "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
+      "read_only": true,
+      "tls_verified": true,
+      "snapshot_during_commit": true,
+      "parallel_snapshot_equal": true,
+      "screening": {
+        "pool": 8192,
+        "retained": 10,
+        "group_probes": 95,
+        "minimum": 3,
+        "ordered_masks": 175,
+        "space": 1023,
+        "estimates": {
+          "1777": {
+            "interval": [
+              7.274031343518761,
+              12.706437406481239
+            ],
+            "mean": 9.990234375,
+            "standard_error": 0.4420496210061043
+          },
+          "5321": {
+            "interval": [
+              7.244734468518761,
+              12.677140531481239
+            ],
+            "mean": 9.9609375,
+            "standard_error": 0.44172399427401926
+          },
+          "8189": {
+            "interval": [
+              7.332625093518761,
+              12.765031156481239
+            ],
+            "mean": 10.048828125,
+            "standard_error": 0.44269447026381453
+          }
+        },
+        "sampling": {
+          "absolute_bound": 32,
+          "additional_masks": 839,
+          "confidence": 0.95,
+          "interval_method": "hoeffding",
+          "permutations": 1024,
+          "seed": 2026
+        },
+        "elapsed_ms": 3416.87
       }
     }
   ]

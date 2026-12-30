@@ -1,6 +1,6 @@
 # SQL Witness · 1.0 yol haritası
 
-30 Aralık 2026 · Kararlı sürüm 0.14.0 · Windows x64 ve kaynak kodu
+30 Aralık 2026 · Kararlı sürüm 0.15.0 · Windows x64 ve kaynak kodu
 
 **Ürün kararı** — İlk kullanıcı, bir SQL raporunun eski ve yeni sürümünü inceleyen geliştirici. Ürün, aynı toplamı veren iki sorgu arasında değişen kayıtları gösterecek. Mümkünse sonucu ayıran tek hücrelik bir değişikliği tekrar çalıştırarak doğrulayacak.
 
@@ -29,7 +29,7 @@ Bu ölçütler proje için önerilen hedefler. Sürüm numarası, test sonuçlar
 
 - [audit](AUDIT.md) sonuç anahtarı, hücre farkı, kaynak kayıt etkisi ve kısıtları denetlenen sonlu örnek aramasını bir araya getirir. İki kayıt birlikte değiştiğinde ortaya çıkan bir hata, tekrar ve geri alma ile sınandı.
 
-## Veri kökeni · 0.6.0–0.14.0
+## Veri kökeni · 0.6.0–0.15.0
 
 - [Hücre grafiği](SQL-Witness-Audit.html#lineage) ile doğrudan sütun kaynağı, tekli ve ortak kayıt etkileri, değişen kaynakların CI denetimi eklendi. [Bağımsız doğrulama](lineage-validation.json) 16 hücrede 28 etkiyi doğruladı.
 - 0.6.1 sürümünde hesaplanan alanlar için mantıksal SQL yolları eklendi. Birleştirme ve filtre koşulları hücreye değer sağlayan alanlardan ayrı gösterilir.
@@ -41,6 +41,7 @@ Bu ölçütler proje için önerilen hedefler. Sürüm numarası, test sonuçlar
 - 0.12.0 ile INTERSECT, EXCEPT ve tek düzeyli ilişkili sorgularda aday keşfi eklendi. [Hücre etkisi sınaması](effects-validation.json) seçili kayıtların çıkarılmasını ve tamsayı değişikliklerini iki sorgunun bütün sonuçlarında kontrol eder.
 - 0.13.0 ile [nedensel açıklama](NEDENSELLIK.md) eklendi. Seçili kaynaklar içinde en küçük kayıt kümelerini bulur, ilkini yeniden sınar ve geçerli tam taramalarda tamsayı sonuçların farkını paylaştırır. [Bağımsız kontrol](causal-validation.json) dört satışın bütün ekleme sıralarını ve daha büyük iki aramayı kapsar.
 - 0.14.0 ile sekiz hücreye kadar ortak açıklama, 8.192 adaylı örnekte grup testleriyle daraltma ve güven aralıklı Shapley tahmini eklendi. En küçük küme garantisi seçilen kayıtlarla sınırlıdır.
+- 0.15.0 ile en çok 262.144 aday, dört paralel işçi ve sorgular arası etkileşimli grafik eklendi. Seri ve paralel sonuçlar SQLite ve PostgreSQL 16–19 üzerinde doğrulandı.
 - 1.0 öncesinde uzun süreli yük, dengesiz bölüm büyüklükleri, diğer işletim sistemleri ve pilot sonuçları açık kalıyor. Canlı üretim ölçümü yapılmadı.
 
 ## Faz 6 · PostgreSQL

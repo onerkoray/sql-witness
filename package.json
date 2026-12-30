@@ -1,7 +1,7 @@
 {
   "name": "sql-witness-site",
   "private": true,
-  "version": "0.14.0",
+  "version": "0.15.0",
   "scripts": {
     "build": "node scripts/build-site.mjs",
     "test": "node scripts/site-test.mjs"

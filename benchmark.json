@@ -1,5 +1,5 @@
 {
-  "engine": "sql-witness 0.14.0",
+  "engine": "sql-witness 0.15.0",
   "platform": "Windows AMD64",
   "mixed_key_groups": 250,
   "seed": 925,
@@ -133,46 +133,46 @@
       "buffered": {
         "runs": [
           {
-            "ms": 516.57,
-            "peak_mib": 50.32
+            "ms": 250.94,
+            "peak_mib": 47.3
           },
           {
-            "ms": 486.04,
-            "peak_mib": 50.31
+            "ms": 237.75,
+            "peak_mib": 47.3
           },
           {
-            "ms": 426.37,
-            "peak_mib": 50.33
+            "ms": 248.21,
+            "peak_mib": 47.19
           },
           {
-            "ms": 412.03,
-            "peak_mib": 50.3
+            "ms": 238.52,
+            "peak_mib": 47.3
           }
         ],
-        "median_ms": 456.21,
-        "median_peak_mib": 50.315
+        "median_ms": 243.37,
+        "median_peak_mib": 47.3
       },
       "ordered": {
         "runs": [
           {
-            "ms": 171.48,
-            "peak_mib": 10.67
+            "ms": 105.46,
+            "peak_mib": 7.6
           },
           {
-            "ms": 182.95,
-            "peak_mib": 10.66
+            "ms": 105.38,
+            "peak_mib": 7.61
           },
           {
-            "ms": 197.09,
-            "peak_mib": 10.68
+            "ms": 100.66,
+            "peak_mib": 7.6
           },
           {
-            "ms": 219.86,
-            "peak_mib": 10.67
+            "ms": 104.75,
+            "peak_mib": 7.6
           }
         ],
-        "median_ms": 190.02,
-        "median_peak_mib": 10.67
+        "median_ms": 105.06,
+        "median_peak_mib": 7.6
       }
     },
     {
@@ -181,46 +181,46 @@
       "buffered": {
         "runs": [
           {
-            "ms": 1469.15,
-            "peak_mib": 190.2
+            "ms": 832.53,
+            "peak_mib": 187.16
           },
           {
-            "ms": 1398.2,
-            "peak_mib": 186.98
+            "ms": 815.77,
+            "peak_mib": 187.01
           },
           {
-            "ms": 1409.14,
-            "peak_mib": 186.98
+            "ms": 838.06,
+            "peak_mib": 187.02
           },
           {
-            "ms": 1204.27,
-            "peak_mib": 186.97
+            "ms": 830.06,
+            "peak_mib": 187.18
           }
         ],
-        "median_ms": 1403.67,
-        "median_peak_mib": 186.98
+        "median_ms": 831.29,
+        "median_peak_mib": 187.09
       },
       "ordered": {
         "runs": [
           {
-            "ms": 477.19,
-            "peak_mib": 11.96
+            "ms": 405.74,
+            "peak_mib": 8.86
           },
           {
-            "ms": 538.52,
-            "peak_mib": 12.09
+            "ms": 349.29,
+            "peak_mib": 8.71
           },
           {
-            "ms": 512.35,
-            "peak_mib": 8.83
+            "ms": 330.78,
+            "peak_mib": 8.7
           },
           {
-            "ms": 492.86,
-            "peak_mib": 8.69
+            "ms": 306.26,
+            "peak_mib": 8.84
           }
         ],
-        "median_ms": 502.61,
-        "median_peak_mib": 10.395
+        "median_ms": 340.03,
+        "median_peak_mib": 8.775
       }
     }
   ]

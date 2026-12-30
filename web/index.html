@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>SQL Witness · Compare the rows behind a total</title>
-<meta name="description" content="Compare two SQL queries in SQLite or PostgreSQL. Trace a result to its source records and find the smallest set of selected records that explains a difference.">
+<meta name="description" content="Compare two SQL queries in SQLite or PostgreSQL. Explore an interactive lineage graph and scan up to 262,144 candidates to find records behind a difference.">
 <meta name="author" content="Koray Öner">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","url":"https://sqlwitness.korayoner.dev/","author":{"@type":"Person","@id":"https://korayoner.dev/#oner-koray","name":"Koray Öner","alternateName":"Koray Oner","url":"https://korayoner.dev/","sameAs":["https://orcid.org/0009-0005-8730-3577","https://ssrn.com/author=13261728","https://ideas.repec.org/f/pko1242.html","https://figshare.com/authors/Koray_ner/26062677","https://independent.academia.edu/Koray%C3%96ner3","https://github.com/onerkoray","https://www.linkedin.com/in/korayoner/","https://www.xing.com/profile/Koray_Oener015108","https://osf.io/7y3tn/","https://www.webofscience.com/wos/author/record/RJD-0222-2026","https://growkudos.com/profile/Koray_%C3%96ner","https://www.scienceopen.com/user?vid=db6f9024-218f-4037-983c-3adfa915a742"],"identifier":"https://orcid.org/0009-0005-8730-3577"}}</script>
 <link rel="canonical" href="https://sqlwitness.korayoner.dev/">
@@ -19,7 +19,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="korayoner.dev">
 <meta property="og:title" content="SQL Witness · Compare the rows behind a total">
-<meta property="og:description" content="Compare two SQL queries in SQLite or PostgreSQL. Trace a result to its source records and find the smallest set of selected records that explains a difference.">
+<meta property="og:description" content="Compare two SQL queries in SQLite or PostgreSQL. Explore an interactive lineage graph and scan up to 262,144 candidates to find records behind a difference.">
 <meta property="og:url" content="https://sqlwitness.korayoner.dev/">
 <meta property="og:image" content="https://sqlwitness.korayoner.dev/og.png">
 <meta property="og:image:width" content="1200">
@@ -32,6 +32,8 @@
 <script src="theme.js"></script>
 <script src="vendor/sql-asm.js" defer></script>
 <script src="preview-data.js" defer></script>
+<script src="graph-data.js" defer></script>
+<script src="graph.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -42,12 +44,55 @@
 <nav><a href="https://github.com/onerkoray/sql-witness">GitHub ↗</a><a href="#cli" data-t="cli">CLI</a><a href="#evidence" data-t="evidence">Validation</a></nav>
 <button id="lang" lang="tr" title="Türkçe">TR</button>
 <button id="theme" aria-label="Switch theme"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="7.5"/><path d="M10 2.5a7.5 7.5 0 0 0 0 15Z" fill="currentColor"/></svg></button>
-<a class="icon" href="downloads/SQL-Witness-0.14.0-source.zip" download id="source" aria-label="Download source" title="Download source"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 6-6 6 6 6m10-12 6 6-6 6m-3-15-4 18"/></svg></a>
+<a class="icon" href="downloads/SQL-Witness-0.15.0-source.zip" download id="source" aria-label="Download source" title="Download source"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 6-6 6 6 6m10-12 6 6-6 6m-3-15-4 18"/></svg></a>
 </div></header>
 <main>
-<div class="intro"><div><h1 data-t="title">Which orders did the query count?</h1>
-<p data-t="lede">Two queries can agree on the total and still count different rows. Try changing one amount.</p><a class="preview-link" href="#causal-lab" data-t="previewLink">0.14.0 · Find three records among 8,192 ↓</a></div>
-<a class="download btn" href="downloads/SQL-Witness-0.14.0-Windows-x64.zip" download><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 1v12m-5-5 5 5 5-5M2 13v4h16v-4"/></svg><span data-t="download">Windows x64</span> <small>v0.14.0</small></a></div>
+<div class="intro"><div><h1 data-t="graphHero">Which records affect each query?</h1>
+<p data-t="graphLede">Select a record to see what each query would return without it.</p></div>
+<a class="download btn" href="downloads/SQL-Witness-0.15.0-Windows-x64.zip" download><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 1v12m-5-5 5 5 5-5M2 13v4h16v-4"/></svg><span data-t="download">Windows x64</span> <small>v0.15.0</small></a></div>
+<section id="lineage-graph" aria-labelledby="graph-title">
+<div class="trace-head"><h2 id="graph-title" data-t="graphTitle">Record lineage</h2>
+<div class="trace-options">
+<button data-graph="graph" aria-pressed="true" data-t="balances">Running balance</button>
+<button data-graph="graph-joint" aria-pressed="false" data-t="discount">Sales discount</button>
+<button data-graph="parallel" aria-pressed="false" data-t="large">100,000 records</button>
+</div></div>
+<div class="trace-body">
+<div class="trace-filters"><div class="trace-options">
+<button data-scope="all" aria-pressed="true" data-t="allSources">All</button>
+<button data-scope="both" aria-pressed="false" data-t="bothSources">Shared</button>
+<button data-scope="one" aria-pressed="false" data-t="oneSource">One query only</button>
+<button data-scope="solution" aria-pressed="false" data-t="minSet" hidden>Minimum set</button>
+</div>
+<div class="trace-fields"><select id="graph-column" aria-label="Result column" hidden></select><select id="graph-pair" aria-label="Minimum set" hidden></select><span id="graph-meta"></span></div>
+</div>
+<div id="trace-canvas">
+<svg id="trace-lines" aria-hidden="true"></svg>
+<div class="trace-side" id="trace-before"><span class="dot" data-t="old">Original query</span><code></code><strong></strong><small></small></div>
+<div id="trace-sources"></div>
+<div class="trace-side" id="trace-after"><span class="dot alt" data-t="new">Revised query</span><code></code><strong></strong><small></small></div>
+</div>
+</div>
+<div class="trace-bottom"><p role="status" id="trace-outcome"></p><button id="trace-reset" data-t="reset">Reset</button><a href="graph.html#lin-map" id="trace-report" data-t="openTrace">Full report ↗</a></div>
+</section>
+<section id="parallel-scan" aria-labelledby="parallel-title">
+<div class="scan-copy"><h2 id="parallel-title" data-t="parallelTitle">Parallel source screening</h2>
+<p id="scan-summary"></p>
+<div class="scan-links"><a href="parallel.html#lin-map" data-t="largeReport">100,000-row report ↗</a><a href="parallel-validation.json" data-t="timings">Raw timings ↗</a></div>
+</div>
+<div class="scan-chart">
+<div class="scan-heading"><div class="trace-options"><button data-pool="sqlite" aria-pressed="true">100,000</button><button data-pool="sqlite_limit" aria-pressed="false">262,144</button></div><b id="speedup"></b></div>
+<div class="scan-row"><span data-t="oneWorker">1 worker</span><div><i></i></div><b></b></div>
+<div class="scan-row"><span data-t="fourWorkers">4 workers</span><div><i></i></div><b></b></div>
+<small id="scan-context"></small></div>
+<details id="scan-replay"><summary data-t="scanRun">Run the parallel comparison locally</summary>
+<p data-t="scanSteps">Extract the source archive and place the Windows executable in its root. Run this in PowerShell with Python 3.10 or later. The test creates a temporary SQLite database and compares the full results from one and four workers.</p>
+<div class="command"><code id="scan-command"></code><button id="scan-copy" data-t="copyCmd">Copy</button></div>
+<p data-t="scanFlags">For your own audit or postgres query, add --scan-workers 4 to --explain. Each worker uses a private copy in SQLite or a separate read-only connection to the same PostgreSQL snapshot. The default is one worker.</p>
+</details>
+</section>
+<div class="demo-heading"><h2 data-t="title">Which orders did the query count?</h2><a class="preview-link" href="#causal-lab" data-t="previewLink">Find three records among 8,192 ↓</a></div>
+<p class="demo-lede" data-t="lede">Two queries can agree on the total and still count different rows. Try changing one amount.</p>
 <section class="lab" aria-label="SQLite demo">
 <div class="cases"><div class="tabs" role="group" aria-label="Example">
 <button data-case="join" aria-pressed="true" data-t="join">Duplicate join</button>
@@ -75,7 +120,7 @@
 </aside></div></section>
 <section id="causal-lab" aria-labelledby="screen-title">
 <div class="preview-head"><h2 id="screen-title" data-t="screenTitle">Which three records explain a gap of 30?</h2>
-<a href="https://github.com/onerkoray/sql-witness/tree/v0.14.0" data-t="previewCode">0.14.0 · Source ↗</a></div>
+<a href="https://github.com/onerkoray/sql-witness/tree/v0.15.0" data-t="previewCode">0.15.0 · Source ↗</a></div>
 <div class="screen-grid">
 <div class="screen-demo">
 <div class="screen-config"><span data-t="shortlist">Records to keep for analysis</span>
@@ -166,7 +211,7 @@
 <div class="command"><code id="command">.\sql-witness.exe demo --probe orders.id.amount --radius 12 --show-keys</code><button id="copyCmd" data-t="copyCmd">Copy</button></div>
 <details><summary data-t="own">Check your own queries</summary><p data-t="spec">Return group_key, row_id and integer value before aggregation. Use a stable primary key and whole units such as cents.</p>
 <pre>.\sql-witness.exe check --db shop.sqlite --before before.sql --after after.sql --probe orders.id.amount --radius 12 --html review.html</pre>
-<a href="downloads/SQL-Witness-0.14.0-source.zip" download data-t="source">Download source ↓</a>
+<a href="downloads/SQL-Witness-0.15.0-source.zip" download data-t="source">Download source ↓</a>
 <a href="postgres.sql" download data-t="export">PostgreSQL export ↓</a></details>
 <details id="postgres"><summary data-t="pgTitle">Connect to PostgreSQL 16–19</summary>
 <p data-t="pgIntro">Run the two sample queries in a single read-only snapshot. Use a trusted TLS server, replace the connection settings and supply the password through SQL_WITNESS_PGPASSWORD.</p>
@@ -183,8 +228,8 @@
 <details id="scale"><summary data-t="scale">Trace a cell across two million rows</summary>
 <p data-t="scaleInfo">Two windows scan 500,000 groups in opposite directions. Each run checks the effects of 12 records. Choose a database to compare median times per request in local tests.</p>
 <div class="scale-tabs" role="group" aria-label="Database">
-<button type="button" aria-pressed="true" data-engine="sqlite" data-metrics="[3156.01,250.2,357.84,571.41,13.37]">SQLite</button>
-<button type="button" aria-pressed="false" data-engine="postgres" data-metrics="[4297.83,319.31,415.66,551.56,12.63]">PostgreSQL 19</button>
+<button type="button" aria-pressed="true" data-engine="sqlite" data-metrics="[2037.71,198.95,256.19,418.07,18.53]">SQLite</button>
+<button type="button" aria-pressed="false" data-engine="postgres" data-metrics="[2881.56,240.08,324.22,342.44,22.05]">PostgreSQL 19</button>
 </div>
 <div id="scale-chart" aria-live="polite">
 <div><span data-t="primary">Primary key only</span><b></b><meter min="0"></meter></div>
@@ -200,16 +245,16 @@
 <p data-t="setup">Each query returned one million rows in integer key order. Both modes found the last row change and produced identical reports. Figures are medians of four runs on Windows x64.</p>
 <table>
 <thead><tr><th data-t="mode">Mode</th><th data-t="time">Time</th><th data-t="memory">Peak memory</th></tr></thead>
-<tbody><tr><th data-t="buffer">Default</th><td id="buffered-ms">1404 ms</td><td id="buffered-mib">186.98 MiB</td></tr>
-<tr><th data-t="ordered">Ordered</th><td id="ordered-ms">503 ms</td><td id="ordered-mib">10.39 MiB</td></tr></tbody></table>
+<tbody><tr><th data-t="buffer">Default</th><td id="buffered-ms">831 ms</td><td id="buffered-mib">187.09 MiB</td></tr>
+<tr><th data-t="ordered">Ordered</th><td id="ordered-ms">340 ms</td><td id="ordered-mib">8.78 MiB</td></tr></tbody></table>
 <p data-t="cases">A ±1 search detected 2 of 24 synthetic filter boundaries. A ±12 search verified all 24. Three matching controls produced no differences.</p>
 <p data-t="load">Local lineage tests on 100,000 synthetic rows. Median time per request for one client and two concurrent clients, including CLI startup and record impact trials.</p>
 <table id="load-results">
 <thead><tr><th data-t="task">Query</th><th data-t="oneClient">1 client</th><th data-t="twoClients">2 clients</th></tr></thead>
-<tbody id="load-body"><tr><th>SQLite<br><span data-t="recursive">Recursive CTE</span></th><td>62 ms</td><td>61 ms</td></tr>
-<tr><th>SQLite<br><span data-t="grouped_window">Grouped window</span></th><td>347 ms</td><td>384 ms</td></tr>
-<tr><th>PostgreSQL 19<br><span data-t="recursive">Recursive CTE</span></th><td>109 ms</td><td>185 ms</td></tr>
-<tr><th>PostgreSQL 19<br><span data-t="grouped_window">Grouped window</span></th><td>417 ms</td><td>473 ms</td></tr></tbody>
+<tbody id="load-body"><tr><th>SQLite<br><span data-t="recursive">Recursive CTE</span></th><td>45 ms</td><td>48 ms</td></tr>
+<tr><th>SQLite<br><span data-t="grouped_window">Grouped window</span></th><td>255 ms</td><td>249 ms</td></tr>
+<tr><th>PostgreSQL 19<br><span data-t="recursive">Recursive CTE</span></th><td>86 ms</td><td>86 ms</td></tr>
+<tr><th>PostgreSQL 19<br><span data-t="grouped_window">Grouped window</span></th><td>402 ms</td><td>429 ms</td></tr></tbody>
 </table>
 <a href="load-sqlite.json">SQLite ↗</a><a href="load-postgres.json">PostgreSQL ↗</a>
 <a href="stages-validation.json" data-t="stageTests">Window frame tests ↗</a><a href="lineage-validation.json" data-t="linTests">Lineage validation ↗</a><a href="benchmark.json" data-t="raw">Raw measurements ↗</a></details>
@@ -229,6 +274,7 @@
 <a href="https://claimtrace.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M7 10h11M7 16h8M7 22h11" stroke="#8b919a" stroke-width="2.2" stroke-linecap="round" fill="none"/><circle cx="23" cy="16" r="4" fill="none" stroke="#c88626" stroke-width="2.2"/><path d="M15 16h4" stroke="#c88626" stroke-width="2.2"/></svg><b>ClaimTrace</b><span>find published numbers that no longer match their data</span></a>
 <a href="https://cloakdb.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><circle cx="16" cy="16" r="9" fill="none" stroke="#7d93f0" stroke-width="3"/><circle cx="16" cy="16" r="3" fill="#c88626"/></svg><b>CloakDB</b><span>masking policies for test data</span></a>
 <a href="https://cohortfold.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M23 8H8v16h15" fill="none" stroke="#91a5ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M14 10v12l10-6z" fill="#7d93f0"/><circle cx="24" cy="16" r="3" fill="#e4a347"/></svg><b>CohortFold</b><span>privacy across data releases</span></a>
+<a href="https://pgchangeproof.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M6 8h20M6 16h11M6 24h6" fill="none" stroke="#8fa7fc" stroke-width="2.7"/><path d="m17 21 3 3 6-8" fill="none" stroke="#fff" stroke-width="2.7"/></svg><b>PgChangeProof</b><span>rehearse PostgreSQL migrations before merging</span></a>
 <a href="https://config-replay.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><rect x="6" y="8" width="9" height="16" rx="2" fill="#7d93f0"/><rect x="17" y="8" width="9" height="16" rx="2" fill="none" stroke="#c88626" stroke-width="2"/></svg><b>Config Replay</b><span>what an upgrade changes when your config does not</span></a>
 <a href="https://locale-cases.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><circle cx="11" cy="8.6" r="1.9" fill="#e7e9ee"/><rect x="9.5" y="12" width="3" height="12" rx="1.2" fill="#e7e9ee"/><rect x="19.5" y="14" width="3" height="10" rx="1.2" fill="#c88626"/></svg><b>Locale Cases</b><span>does your stack get the letters right?</span></a>
 <a href="https://stunt.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><rect x="6" y="7" width="13" height="15" rx="2.5" fill="#e7e9ee"/><rect x="13" y="11" width="13" height="15" rx="2.5" fill="none" stroke="#7d93f0" stroke-width="2" stroke-dasharray="3 2.4"/></svg><b>Stunt</b><span>production-shaped data, without production data</span></a>

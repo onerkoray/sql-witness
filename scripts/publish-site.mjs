@@ -9,6 +9,10 @@ const {version}=config('package.json');
 const {repo,url,binaryTag}=config('scripts/project.json');
 assert.equal(binaryTag,'v'+version);
 assert.equal(config('web/causal-validation.json').engine,'sql-witness '+version);
+assert.equal(config('web/parallel-validation.json').sqlite.engine,'sql-witness '+version);
+for(const file of ['graph','graph-joint','parallel']){
+ assert(readFileSync('web/'+file+'.html','utf8').includes('SQL Witness '+version+' ·'));
+}
 const dest='target/production';
 cpSync('web',dest,{recursive:true,filter:path=>path!==join('web','downloads')});
 const index=join(dest,'index.html');

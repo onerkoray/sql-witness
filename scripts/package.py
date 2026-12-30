@@ -83,7 +83,20 @@ for name, retained, examined in [("sqlite",10,175),("wide",16,696)]:
 if (screen["postgres"] != [dict(database=r["server"],screening=r["screening"],engine=r["engine"]) for r in pg]
         or any(r["screening"]["estimates"] != screen["sqlite"]["estimates"] for r in pg)):
     raise SystemExit("PostgreSQL screening validation differs from measured results")
-reports=[(name+"-validation.json",name+"-validation.json") for name in ("effects","causal","screen","shapley")]
+parallel=json.loads((root/"parallel-validation.json").read_text(encoding="utf-8"))
+for key,size,repeats in [("sqlite",100000,3),("sqlite_limit",262144,1)]:
+    run=parallel[key]
+    if (run["engine"]!=engine or run["pool"]!=size or run["retained"]!=10 or run["minimum"]!=3
+            or not run["serial_parallel_equal"] or not run["source_unchanged"]
+            or any(len(run["elapsed_ms"][n])!=repeats for n in ("1","4"))):
+        raise SystemExit(f"Missing parallel validation for {size}")
+if (any(not row["parallel_snapshot_equal"] for row in pg)
+        or parallel["postgres"] != [{k:r[k] for k in ("engine","server","read_only","tls_verified",
+            "snapshot_during_commit","parallel_snapshot_equal","screening")} for r in pg]):
+    raise SystemExit("PostgreSQL parallel checks are missing or stale")
+reports=[(name+"-validation.json",name+"-validation.json") for name in ("effects","causal","screen","shapley","parallel")]
+for name in ["Graph","Graph-Joint","Parallel"]:
+    reports.append((f"SQL-Witness-{name}.html",name.lower()+".html"))
 for kind in ["Effects","Sets","Causes","Screen","Screen-Wide","Joint"]:
     for suffix in ["","-Postgres"]:
         name=kind+suffix

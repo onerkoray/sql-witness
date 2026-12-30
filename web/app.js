@@ -1,8 +1,17 @@
 "use strict";
 const $=s=>document.querySelector(s);
 const translations={
- previewLink:"0.14.0 · 8.192 kayıt arasından üç kaydı bul ↓",
- previewCode:"0.14.0 · Kaynak kodu ↗",
+ scanRun:"Paralel karşılaştırmayı bilgisayarında çalıştır",
+ scanSteps:"Kaynak arşivini çıkar ve Windows uygulamasını ana klasörüne koy. Bu komutu Python 3.10 veya üzeri ile PowerShell’de çalıştır. Test geçici bir SQLite veritabanı oluşturur. Tek ve dört işçiyle yapılan analizlerin tüm sonuçlarını karşılaştırır.",
+ scanFlags:"Kendi audit veya postgres sorgunda --explain ile birlikte --scan-workers 4 kullan. Her işçi SQLite’ta özel bir kopyayla, PostgreSQL’de aynı anlık görüntüyü kullanan ayrı bir salt okunur bağlantıyla çalışır. Varsayılan tek işçidir.",
+ graphHero:"İki sorguyu hangi kayıtlar etkiliyor?",
+ graphLede:"Bir kaydı seç ve o kayıt olmadan iki sorgunun hangi sonucu vereceğini gör.",
+ graphTitle:"Kayıt kökeni",balances:"Hareketli bakiye",discount:"Satış indirimi",large:"100.000 kayıt",
+ allSources:"Tümü",bothSources:"Ortak",oneSource:"Tek sorgu",minSet:"En küçük küme",openTrace:"Raporu aç ↗",
+ parallelTitle:"Paralel kaynak taraması",largeReport:"100.000 kayıtlık rapor ↗",timings:"Ham ölçümler ↗",
+ oneWorker:"1 işçi",fourWorkers:"4 işçi",
+ previewLink:"8.192 kayıt arasından üç kaydı bul ↓",
+ previewCode:"0.15.0 · Kaynak kodu ↗",
  screenTitle:"30 birimlik farkı hangi üç kayıt açıklıyor?",
  shortlist:"Analiz için seçilecek kayıt sayısı",
  poolLabel:"Aday",keptLabel:"Seçilen",minLabel:"En küçük küme",
@@ -286,6 +295,7 @@ $('#sale-reset').onclick=()=>{
  drawCauses();
 };
 function translate(){
+ lineageDemo.render(locale);
  drawScreen();
  drawCauses();
  document.documentElement.lang=locale;
@@ -341,6 +351,7 @@ function copy(btn,source){
  }
 }
 copy($('#copy'),()=>scenarios[scene].join(';\n\n')+';');
+copy($('#scan-copy'),()=>$('#scan-command').textContent);
 copy($('#copyCmd'),()=>$('#command').textContent);
 copy($('#copyPg'),()=>$('#pgCommand').textContent);
 addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();$('#amount').focus();$('#amount').select()}});

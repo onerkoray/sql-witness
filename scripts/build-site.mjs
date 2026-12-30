@@ -21,9 +21,55 @@ cp('postgres-validation.json','web/postgres-validation.json');
 cp('lineage-validation.json','web/lineage-validation.json');
 cp('SQL-Witness-Audit.html','web/audit.html');
 cp('SQL-Witness-Tree.html','web/tree.html');
-for(const name of ['Effects','Effects-Postgres','Sets','Sets-Postgres','Causes','Causes-Postgres','Joint','Joint-Postgres','Screen','Screen-Postgres','Screen-Wide','Screen-Wide-Postgres']){
+for(const name of ['Effects','Effects-Postgres','Sets','Sets-Postgres','Causes','Causes-Postgres','Joint','Joint-Postgres','Screen','Screen-Postgres','Screen-Wide','Screen-Wide-Postgres','Graph','Graph-Joint','Parallel']){
  cp('SQL-Witness-'+name+'.html','web/'+name.toLowerCase()+'.html');
 }
+// Ship only the public fixture values needed for the interactive graph.
+const parallel=JSON.parse(read('parallel-validation.json'));
+const stable='sql-witness '+JSON.parse(read('package.json')).version;
+const cases={};
+for(const file of ['graph','graph-joint','parallel']){
+ const page=read('web/'+file+'.html','utf8');
+ assert(page.includes('SQL Witness '+stable.split(' ')[1]+' ·'));
+ const match=page.match(/<script id="lin-data" type="application\/json">([\s\S]*?)<\/script>/);
+ assert(match,file);
+ const {sources,cells,explanation,screening}=JSON.parse(match[1]);
+ const reports=explanation?[explanation,...(explanation.additional||[])]:[];
+ const value=v=>v.present?v.display:null;
+ cases[file]={
+  records:sources.map(s=>[s.table,s.id[0]]),
+  cells:cells.map(({column,baseline,effects},i)=>{
+   const trials=sources.map((_,k)=>effects.map(side=>{
+    const effect=side.find(e=>e.sources.length===1 && e.sources[0]===k);
+    return effect?{result:value(effect.result)}:null;
+   }));
+   const solutions=(reports[i]?.solutions||[]).map(s=>({ids:s.sources,values:s.result.map(value)}));
+   return {column,baseline:baseline.map(value),trials,solutions};
+  })
+ };
+ if(file==='parallel'){
+  assert.equal(screening.pool,parallel.sqlite.pool);
+  assert.equal(screening.retained,sources.length);
+  const solution=explanation.solutions[0];
+  assert.deepEqual(solution.sources.map(i=>sources[i].id[0]).sort((a,b)=>a-b),parallel.sqlite.known_sources);
+ }
+}
+const runs={};
+for(const [key,size] of [['sqlite',100000],['sqlite_limit',262144]]){
+ const {engine,pool,minimum,retained,elapsed_ms,median_ms,serial_parallel_equal,source_unchanged}=parallel[key];
+ assert.equal(engine,stable);
+ assert.equal(pool,size);
+ assert(serial_parallel_equal && source_unchanged);
+ for(const count of [1,4]){
+  const times=[...elapsed_ms[count]].sort((a,b)=>a-b);
+  assert.equal(times.length,size===100000?3:1);
+  assert(times.every(n=>n>0&&Number.isFinite(n)));
+  assert.equal(median_ms[count],times[Math.floor(times.length/2)]);
+ }
+ runs[key]={pool,minimum,retained,median_ms,repeats:elapsed_ms[1].length};
+}
+cp('parallel-validation.json','web/parallel-validation.json');
+write('web/graph-data.js','const graphExamples = '+JSON.stringify({cases,runs},null,2)+';\n');
 cp('causal-validation.json','web/causal-validation.json');
 for(const file of ['screen-validation.json','shapley-validation.json'])cp(file,'web/'+file);
 // Bundle the two measured runs and their original SQLite fixture for file:// use.

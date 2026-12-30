@@ -1,17 +1,21 @@
-# SQL Witness 0.14.0 · Yerel veri kökeni yük testi
+# SQL Witness 0.15.0 · Yerel veri kökeni yük testi
 
 Windows 11 x64 · 16 mantıksal işlemci · release derlemeleri · sentetik veri
 
+## Paralel kaynak taraması
+
+[100.000 ve 262.144 adaylı ölçümlerde](parallel-validation.json) tek bir analiz içindeki işçi sayısı değişir. [Yöntem ve sınırlamalar](NEDENSELLIK.md) ayrı açıklanır. Aşağıdaki tablolarda istemci sayısı aynı anda başlatılan ayrı istekleri gösterir.
+
 ## 100.000 satırda sorgu süreleri
 
-0.14.0 ile yapılan yerel ölçümlerde istek başına medyan süreler milisaniye cinsinden verilmiştir. Aynı makinede başka doğrulamalar da çalıştığı için bu değerler doğrudan sürüm karşılaştırması için kullanılmamalıdır.
+0.15.0 ile yapılan yerel ölçümlerde istek başına medyan süreler milisaniye cinsinden verilmiştir. Aynı makinede başka doğrulamalar da çalıştığı için bu değerler doğrudan sürüm karşılaştırması için kullanılmamalıdır.
 
 | Veritabanı | İş yükü | Tek istemci | İki istemci |
 |---|---|---:|---:|
-| SQLite | Özyinelemeli CTE | 62,24 | 60,81 |
-| SQLite | Gruplu pencere | 347,06 | 384,21 |
-| PostgreSQL 19.0 | Özyinelemeli CTE | 109,28 | 184,75 |
-| PostgreSQL 19.0 | Gruplu pencere | 417,42 | 473,32 |
+| SQLite | Özyinelemeli CTE | 44,98 | 48,30 |
+| SQLite | Gruplu pencere | 255,47 | 249,15 |
+| PostgreSQL 19.0 | Özyinelemeli CTE | 85,56 | 85,76 |
+| PostgreSQL 19.0 | Gruplu pencere | 402,15 | 429,36 |
 
 [SQLite ölçümleri](load-sqlite.json) · [PostgreSQL ölçümleri](load-postgres.json)
 
@@ -21,12 +25,12 @@ Windows 11 x64 · 16 mantıksal işlemci · release derlemeleri · sentetik veri
 
 ## İki milyon satırda indeks ve eşzamanlılık
 
-Aşağıdaki deney yalnızca 0.14.0 kullanır. Aynı birincil anahtarlı tabloya `(zone, bucket, amount)` indeksi eklenmeden önce ve sonra ölçüm yapıldı. Dört ve sekiz istemci deneyleri de ek indeksle çalıştı. Son sütun dışındaki sayılar istek başına medyan milisaniyedir.
+Aşağıdaki deney yalnızca 0.15.0 kullanır. Aynı birincil anahtarlı tabloya `(zone, bucket, amount)` indeksi eklenmeden önce ve sonra ölçüm yapıldı. Dört ve sekiz istemci deneyleri de ek indeksle çalıştı. Son sütun dışındaki sayılar istek başına medyan milisaniyedir.
 
 | Motor | Yalnız PK · 1 | İndeksli · 1 | İndeksli · 4 | İndeksli · 8 | 8 istemciyle istek/sn |
 |---|---:|---:|---:|---:|---:|
-| SQLite | 3.156,01 | 250,20 | 357,84 | 571,41 | 13,37 |
-| PostgreSQL 19.0 | 4.297,83 | 319,31 | 415,66 | 551,56 | 12,63 |
+| SQLite | 2.037,71 | 198,95 | 256,19 | 418,07 | 18,53 |
+| PostgreSQL 19.0 | 2.881,56 | 240,08 | 324,22 | 342,44 | 22,05 |
 
 [SQLite ham süreleri](scale-sqlite.json) · [PostgreSQL ham süreleri](scale-postgres.json) · [Test kodu](scripts/scale.py)
 

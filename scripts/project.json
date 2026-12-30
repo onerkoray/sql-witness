@@ -5,16 +5,16 @@
   "line": "compare the rows behind a total",
   "repo": "onerkoray/sql-witness",
   "licence": "MIT",
-  "binaryTag": "v0.14.0",
+  "binaryTag": "v0.15.0",
   "group": "Databases",
-  "detail": "Compare two SQL queries in SQLite or PostgreSQL. Trace a result to its source records and find the smallest set of selected records that explains a difference.",
+  "detail": "Compare two SQL queries in SQLite or PostgreSQL. Explore an interactive lineage graph and scan up to 262,144 candidates to find records behind a difference.",
   "action": "Try the demo",
   "insight": "The join counts order 101 twice and skips 102. Raise 101 by one unit and the totals split.",
   "highlight": [
     0,
     1
   ],
-  "tags": "SQLite · Data lineage · Row impact · Finite search · PostgreSQL 16–19 · Rust",
+  "tags": "SQLite · Data lineage · Parallel screening · Shapley · PostgreSQL 16–19 · Rust",
   "sample": "Order counts after a join",
   "columns": [
     "Order",

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import {checkGraph} from './graph-home-test.mjs';
 
 // Run in the Turkish UI against both the offline bundle and the published site.
 export async function checkPreview(page,width,offline=false){
  const home=page.url().split('#')[0];
+ await checkGraph(page,width,offline);
  const fits=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at '+width);
  await page.click('.preview-link');
  assert.equal(await page.textContent('#pool-size'),'8.192');
