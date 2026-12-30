@@ -77,6 +77,8 @@ struct Args {
 enum Command {
     /// Bağlı SQLite sorgularında artımlı izleme veya tek kayıt etki analizi
     Track(audit::track::Options),
+    /// PostgreSQL değişiklik günlüğü üzerinden bağlı sorguları artımlı izle
+    PgTrack(audit::track::journal::Options),
     /// PostgreSQL üzerinde iki sorguyu tek salt okunur anlık görüntüde çalıştır
     Postgres(pg::Options),
     /// Hücre farkı, kaynak kaydı etkisi ve sınırlı veri araması (JSON)
@@ -241,7 +243,9 @@ fn evaluate(args: &Args) -> Result<Report> {
         "--ordered yalnızca --probe içermeyen check ile kullanılabilir"
     );
     let (db, before, after) = match &args.command {
-        Command::Track(_) | Command::Audit(_) | Command::Postgres(_) => unreachable!(),
+        Command::PgTrack(_) | Command::Track(_) | Command::Audit(_) | Command::Postgres(_) => {
+            unreachable!()
+        }
         Command::Replay { input } => {
             anyhow::ensure!(
                 !args.plan && args.probe.is_none(),
@@ -311,6 +315,9 @@ fn evaluate(args: &Args) -> Result<Report> {
     Ok(report)
 }
 fn run(args: Args) -> Result<ExitCode> {
+    if let Command::PgTrack(o) = &args.command {
+        return audit::track::journal::run(&args, o);
+    }
     if let Command::Track(o) = &args.command {
         return audit::track::run(&args, o);
     }

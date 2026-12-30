@@ -17,7 +17,7 @@ use sqlparser::{
 use std::{collections::BTreeSet, ops::Range};
 
 pub(crate) struct Input {
-    qualified: bool,
+    pub(crate) qualified: bool,
     pub table: String,
     pub relation: String,
     pub alias: String,

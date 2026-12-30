@@ -1,6 +1,6 @@
 # Artımlı veri kökeni ve sorgular arası etki
 
-SQL Witness 0.16.0-dev.1 · SQLite · [Örnek sorgular](examples/track.json) · [Yerel ölçümler](tracking-validation.json)
+SQL Witness 0.16.0-dev.2 · SQLite ve PostgreSQL · [Örnek sorgular](examples/track.json) · [Yerel ölçümler](tracking-validation.json)
 
 Bir siparişin tutarı değiştiğinde hangi raporların yeniden hesaplanması gerekir? Hangi sonuçlar gerçekten değişir? `track` bu iki soruyu ayrı cevaplar. Bir sorgunun bir tabloya bağlı olması, her kaydın sonuç üzerinde etkisi olduğunu göstermez.
 
@@ -60,7 +60,7 @@ target/release/sql-witness audit --db ledger.sqlite --before examples/screen-bef
 
 Komut `ledger(seq INTEGER PRIMARY KEY, marked INTEGER NOT NULL)` tablosu bekler. Aşağıdaki test bu tablo ve verileri geçici bir dizinde oluşturur. Adaylar tamsayı dizilerinde tutulur. Kesintisiz anahtarlar aralıklarla, seyrek anahtarlar en fazla 256 bağlı parametreyle çıkarılır. Kayıt açıklamaları daraltmadan sonra oluşturulur.
 
-262.144 üstü havuzlar tek, tetikleyicisiz SQLite tablosunda tek tamsayı birincil anahtar gerektirir. Üst sınır 4.194.304'tür. Bu yolda `--vary` kullanılamaz. SQLite kopyası başına 128 MiB sınırı sürer. Zaman sınırı varsayılan 60 saniyedir. Uzun deneyler için `audit --timeout-seconds` ile 1–1800 saniye seçilebilir. PostgreSQL ve genel SQLite yolu 262.144 adayla sınırlıdır. Yeni `track` komutu SQLite içindir.
+262.144 üstü havuzlar tek, tetikleyicisiz SQLite tablosunda tek tamsayı birincil anahtar gerektirir. Üst sınır 4.194.304'tür. Bu yolda `--vary` kullanılamaz. SQLite kopyası başına 128 MiB sınırı sürer. Zaman sınırı varsayılan 60 saniyedir. Uzun deneyler için `audit --timeout-seconds` ile 1–1800 saniye seçilebilir. Genel SQLite yolu 262.144 adayla sınırlıdır. Yeni `track` komutu SQLite içindir.
 
 **Kapsam**
 
@@ -87,3 +87,44 @@ python -B scripts/parallel_test.py target/release/sql-witness --size 4194304
 ```
 
 [Ölçüm dosyası](tracking-validation.json) yerel Windows makinesinde tek tekrarlı sentetik deneyleri içerir. Paralel test seri ve dört işçili tam JSON sonuçlarını işçi sayısı alanı dışında karşılaştırır, üç bilinen kaydı denetler ve kaynak dosyasının aynı kaldığını doğrular. Artımlı test iki milyon satış satırını 128 bölgeye, sekiz takıma ve bir genel toplama indirger. Bağımsız dizin sorgusu ayrı bir tablo okur. Süreler başlatma ve sonuç üretimini içerir. Üretim için gecikme garantisi vermez.
+
+## PostgreSQL
+
+`pg-track` aynı TLS, kullanıcı ve veritabanı seçeneklerini `postgres` komutuyla paylaşır. İstemci salt okunur bir REPEATABLE READ işlemi açar. Bu geliştirme sürümünde artımlı takip, tablolara kurulan işlem günlüğüne dayanır. PostgreSQL sunucusunun WAL akışına veya bir çoğaltma yuvasına ihtiyaç duymaz.
+
+### Kurulum ve ilk ölçüm
+
+[Örnek günlük](examples/pg-journal.sql) kurulumunu yalnızca boş bir deneme veritabanında, [örnek tablolar](examples/orders.sql) ve SELECT yetkili `witness_reader` rolü hazırken güvenilir bir şema sahibi olarak bir kez uygula. Dosya şema, iki tablo, bir tetikleyici işlevi ve iki tetikleyici oluşturur. Başka tablolarda kullanmak için tablo adlarını, rolü ve yetkileri gözden geçir. CLI bu kurulumu otomatik yapmaz. Okuyucunun yazma yetkisine ihtiyacı yoktur.
+
+Parolayı bağlantı metnine ekleme. Gerekirse `SQL_WITNESS_PGPASSWORD` ortam değişkenini kullan. Özel sertifika kökü kullanıyorsan `--ca root.pem` ekle.
+
+```sh
+target/release/sql-witness pg-track --host localhost --database demo --user witness_reader --manifest examples/pg-track.json --state sales.swtrack
+```
+
+İlk çalıştırma başlangıç sonuçlarını ve günlük konumunu birlikte kaydeder. [Örnek akış](examples/pg-track.json) doğrudan tablo isimlerini şema adıyla yazar. Önceki sorguların isimleri şemasızdır. Her düğümü bağımlılıklarından sonra tanımla. PostgreSQL `numeric` sonuçlarını desteklenen uygun bir türe açıkça dönüştür. Örnekte tutarlar tamsayıdır.
+
+Örnek veritabanında ayrı yazıcı oturumunda `UPDATE public.orders SET amount=711 WHERE id=102;` çalıştır ve işlemi tamamla. Aynı komutu aynı durum yoluyla yeniden çalıştır. İstersen yeni dosya adıyla `--html change.html` ekle. Beklenen değerler `events=1`, `executed=3`, `reused=1`, `affected=3`, `changed_cells=3` olur. Aynı değeri tekrar yazarsan olay ve hesaplama sayıları aynı kalır, değişen hücre sayısı sıfıra iner. `--fail-on lineage` bu yazmayı bildirir, `--fail-on any` aynı sonuçta başarılı olur.
+
+### Günlük ve tutarlılık
+
+- Her INSERT, UPDATE, DELETE ve TRUNCATE ifadesi tablo başına bir olay üretir. Olay sayısı değişen satır sayısını göstermez. Sıfır satıra dokunan ifadeler de kaydedilebilir. Günlükte sıra, tablo kimliği ve işlem türü tutulur. Satır içerikleri tutulmaz.
+- Yazıcı, tetikleyici içinde tek bir sayaç satırını günceller. Sayaç ve olay yazıcının işlemiyle birlikte kaydedilir veya geri alınır. Böylece geç tamamlanan bir işlemin daha düşük sırayla gözden kaçması önlenir. Bu tasarım izlenen yazıcıları işlem sonuna kadar sıraya sokar. Uzun işlemler ve yüksek yazma yükü için bekleme maliyetini kendi ortamında ölç.
+- Okuyucu son başarılı konumdan yeni sınıra kadar olayları tablolara göre gruplar. İlgili sorguları tüm sonuçlarıyla yeniden çalıştırır. Değişmeyen dalların önceki özetlerini kullanır. Günlük takibi için kaynak tablonun tamamını özetlemez. Aynı konum ve sonuçlar tek yerel dosyada tutulur.
+- Atlanmış olay, geri giden sayaç, değişen akış kimliği, eksik tetikleyici, okuma hatası veya bozuk durum dosyası kontrolü durdurur. Önceki durum korunur. Günlükten eski olayları kaldırmadan önce tüm okuyucuların o konumu geçtiğinden emin ol. Geçmiş kaybolduysa yeni bir durum yoluyla başlangıç ölçümü yap. Geri yüklenen veya kopyalanan veritabanları için yeni bir akış kimliği ve durum dosyası kullan.
+- Normal, kalıcı, kalıtımsız ve satır güvenliği politikası etkin olmayan tablolar desteklenir. Bu sürüm bölümleme, görünümler ve özel işlevlerle saklı bağımlılıklar için önbellek doğruluğu vaat etmez. Yalnız kararlı, açık bağımlılıklı sorgular kullan. Tetikleyici atlayan replikasyon yazmaları, denetimsiz şema değişiklikleri ve günlük tablosunun dışarıdan düzenlenmesi bu sözleşmenin dışındadır. Böyle bir değişiklikten sonra yeni başlangıç al.
+
+### Büyük PostgreSQL havuzları
+
+Tek bir normal tablo ve tek tamsayı birincil anahtarla `postgres --candidate-pool` üst sınırı 4.194.304'tür. Birden çok tablo veya bileşik anahtar için genel yol 262.144 adayla sınırlıdır. Adaylar akış halinde okunur. Ardışık anahtarlar bağlı aralıklarla, diğerleri bağlı bir tamsayı dizisiyle dışlanır. İşçiler aynı dışa aktarılmış anlık görüntüyü kullanır. Kaynak veritabanında deneme amacıyla DELETE yapılmaz. Bellek tüketimi aday sayısıyla artar.
+
+[Ölçümler](web/impact-validation.json) PostgreSQL 19.0 üzerinde iki milyon sentetik aday için tek işçiyle 34,31 saniye ve dört işçiyle 22,77 saniye gösterir. İki çalıştırma 143 grup deneyiyle altı kayıt seçti. 41 alt küme değerlendirildi. Seçilen altı kayıt içinde 400000, 1000001 ve 1999997 birlikte farkı kapattı. Seri ve paralel JSON sonuçları işçi sayısı dışında aynıydı. Deneyin bütçesi SQLite testinden farklıdır.
+
+İki milyon siparişli ayrı günlük deneyinde ilk ölçüm 817 ms, olay yokken yeniden kontrol 100 ms, tek tutar güncellemesi 708 ms sürdü. Bunlar Windows üzerindeki tek koşuluk yerel sürelerdir. Üretim ortamı veya eşzamanlı yoğun yazma ölçümü yapılmadı.
+
+PostgreSQL araçları, OpenSSL ve Python 3.10+ ile aşağıdaki komutlar geçici bir yerel küme kurar. `initdb` çalıştırabilen, yönetici olmayan bir kullanıcı gerekir.
+
+```sh
+python -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(pg_config --bindir)" --wide 2000000
+python -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(pg_config --bindir)" --journal-size 2000000
+```

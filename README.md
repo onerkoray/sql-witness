@@ -1,6 +1,6 @@
-# SQL Witness · 0.16.0-dev.1
+# SQL Witness · 0.16.0-dev.2
 
-**Geliştirme dalı.** [Artımlı izleme ve sorgular arası etki kılavuzu](IZLEME.md) ile SQLite üzerinde bağlı sorguları çalıştırabilir, tek bir kaydın etkisini ölçebilir ve milyonluk aday havuzunu deneyebilirsin. [Kararlı indirme](https://github.com/onerkoray/sql-witness/releases/tag/v0.15.0) ve canlı site 0.15.0 sürümünde.
+**Geliştirme dalı.** [Artımlı izleme ve sorgular arası etki kılavuzu](IZLEME.md) ile SQLite ve PostgreSQL üzerinde milyonluk aday havuzunu deneyebilir, PostgreSQL değişiklik günlüğünden bağlı sorguların etkisini ölçebilirsin. [0.16.0 önizlemesini aç](https://sqlwitness.korayoner.dev/#impact-preview). [Kararlı indirme](https://github.com/onerkoray/sql-witness/releases/tag/v0.15.0) 0.15.0 sürümünde.
 
 [Etkileşimli grafiği aç](https://sqlwitness.korayoner.dev/#lineage-graph) ve aynı bakiyeyi oluşturan farklı kayıtları incele. 0.15.0 ile SQLite ve PostgreSQL üzerinde [paralel kaynak taraması](NEDENSELLIK.md) yapabilirsin. Çevrimdışı kullanım için [pencere örneğini](SQL-Witness-Graph.html#lin-map), [iki hücreli raporu](SQL-Witness-Graph-Joint.html#lin-map) veya [100.000 adaylı analizi](SQL-Witness-Parallel.html#lin-map) aç. [Yerel ölçümler](parallel-validation.json) tek ve dört işçinin sonuçlarını karşılaştırır.
 

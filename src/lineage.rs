@@ -40,7 +40,7 @@ pub(crate) struct Selection {
     /// Açıklama için en çok kaç boş olmayan alt küme incelensin (varsayılan 255)
     #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(1..=65535))]
     pub(crate) explain_budget: Option<u32>,
-    /// Grup deneylerinden önce toplanacak kaynak adayı sayısı (SQLite tek tamsayı anahtarıyla 1–4194304, diğerlerinde 1–262144)
+    /// Grup deneylerinden önce toplanacak kaynak adayı sayısı (Tek tamsayı anahtarıyla 1–4194304, diğerlerinde 1–262144)
     #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(1..=4194304))]
     candidate_pool: Option<u32>,
     /// Kaynak grubu deneylerinin üst sınırı (varsayılan 127)
@@ -246,7 +246,7 @@ impl Discovery {
             .collect::<BTreeSet<_>>();
         Self::from_matches(shape, ids.len(), ids)
     }
-    pub(super) fn from_matches(
+    pub(crate) fn from_matches(
         shape: &crate::focus::Shape,
         matched: usize,
         ids: BTreeSet<(String, Id)>,

@@ -5,6 +5,7 @@ import scale
 import effects_test
 import causal_test
 import screen_test
+import journal_test
 from focus_test import FLAGS, validate
 import json
 import os
@@ -17,6 +18,41 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def wide_scan(admin, run, example, size, engine, version):
+    assert 262144 < size <= 4194304
+    marks = [size // 5, size // 2 + 1, size - 3]
+    admin(f"""
+        CREATE TABLE ledger(seq bigint PRIMARY KEY, marked integer NOT NULL);
+        INSERT INTO ledger SELECT n, (n IN ({','.join(map(str,marks))}))::int
+        FROM generate_series(1,{size}) AS n;
+        GRANT SELECT ON ledger TO witness_reader;
+        ANALYZE ledger;
+    """)
+    checksum = "SELECT count(*),sum(seq),sum(marked),sum(seq*marked) FROM ledger"
+    before = admin(checksum)
+    reference = None
+    elapsed = {}
+    for workers in [1,4]:
+        start = time.perf_counter()
+        data = run(example("screen-before.sql"),example("screen-after.sql"),
+                   "--key","id","--focus","[1]","--column","total","--lineage","--explain",
+                   "--candidate-pool",str(size),"--screen-budget","143","--trace-rows","6",
+                   "--scan-workers",str(workers),"--depth","1","--explain-budget","41","--show-keys")
+        elapsed[str(workers)] = round((time.perf_counter()-start)*1000,2)
+        g = data["lineage"]
+        assert g.pop("scan_workers") == workers
+        assert g["screening"]["pool"] == size and g["screening"]["retained"] == 6
+        exp = g["explanation"]
+        assert exp["minimum_size"] == 3 and exp["replayed"]
+        assert sorted(g["sources"][i]["id"][0] for i in exp["solutions"][0]["sources"]) == marks
+        assert reference is None or data == reference
+        reference = data
+        assert admin(checksum) == before
+    return dict(engine=engine, server="PostgreSQL "+version, scope="local_synthetic", pool=size, retained=6,
+                known_sources=marks, minimum=3, probes=g["screening"]["probes"], ordered_masks=exp["examined"],
+                serial_parallel_equal=True, source_aggregates_unchanged=True, elapsed_ms=elapsed)
 
 
 def exercise(exe, bindir, openssl, folder, docker):
@@ -73,7 +109,7 @@ def exercise(exe, bindir, openssl, folder, docker):
         before.write_text(a, encoding="utf-8")
         after.write_text(b, encoding="utf-8")
         p = subprocess.run([*base, *(["--ca", ca] if trusted else []), *flags],
-                           capture_output=True, env=auth, timeout=90 if "--candidate-pool" in flags else 15)
+                           capture_output=True, env=auth, timeout=900 if args.wide else (90 if "--candidate-pool" in flags else 15))
         assert reader.encode() not in p.stdout + p.stderr
         assert p.returncode == code, (p.returncode, code, p.stderr.decode(errors="replace"))
         if code == 2:
@@ -127,6 +163,11 @@ def exercise(exe, bindir, openssl, folder, docker):
             GRANT SELECT ON orders, labels TO witness_reader;
             CREATE TABLE private_data (item int);
         """)
+        if args.wide:
+            return wide_scan(admin_query, run, example, args.wide, cmd(exe, "--version"), version)
+        journal = journal_test.exercise(admin_query, [*base[:1],"pg-track",*base[2:10],"--ca",ca], auth, folder, version, args.journal_size)
+        if args.journal_size:
+            return journal
         admin_query("""
             CREATE SCHEMA ledger;
             SET search_path TO ledger;
@@ -173,6 +214,13 @@ def exercise(exe, bindir, openssl, folder, docker):
                        *screen_test.FLAGS, "--scan-workers","4")["lineage"]
         assert serial.pop("scan_workers") == 1 and parallel.pop("scan_workers") == 4
         assert parallel == serial, "Parallel snapshot produced different lineage"
+        # The compact path must preserve exact membership for a sparse subset.
+        sparse = [example("screen-"+side+".sql").strip().rstrip(";")+" WHERE seq%2=1" for side in ["before","after"]]
+        common = ["--key","id","--lineage","--explain","--focus","[1]","--column","total",
+                  "--trace-rows","5","--screen-budget","101","--show-keys","--scan-workers","2"]
+        compact = run(*sparse,*common,"--candidate-pool","4194304")["lineage"]
+        assert compact == run(*sparse,*common,"--candidate-pool","8192")["lineage"]
+        assert compact["screening"]["pool"] == 4096 and compact["explanation"]["minimum_size"] == 3
         if args.example_report:
             wide = folder/"screen-wide.html"
             screen_test.exercise(run, wide, 16)
@@ -190,6 +238,8 @@ def exercise(exe, bindir, openssl, folder, docker):
                       "SELECT 1 id, COUNT(*)+COALESCE(SUM(marked),0) total FROM parts",
                       "--key","id","--lineage","--explain","--focus","[1]","--column","total",
                       "--trace-rows","1","--candidate-pool","8","--screen-budget","15","--show-keys")["lineage"]
+        run("SELECT 1 id, COUNT(*) total FROM parts","SELECT 1 id, COUNT(*) total FROM parts",
+            *common,"--candidate-pool","262145",code=2)
         assert key_trial["sources"][0]["id"]==[4,"b"]
         assert key_trial["explanation"]["minimum_size"]==1
         assert key_trial["explanation"]["solutions"][0]["delta"]==["-1","-2"]
@@ -389,7 +439,7 @@ def exercise(exe, bindir, openssl, folder, docker):
                 "recursive_cte": True, "grouped_window": True, "recursive_cycle": True,
                 "partition_filter": True,
                 "record_effects": effects_summary["affected_cells"], "correlated": True, "set_operations":True,
-                "causal": causal, "screening": screening, "parallel_snapshot_equal": True,
+                "journal":journal,"causal": causal, "screening": screening, "parallel_snapshot_equal": True,
                 "stage_rows": 10005, "multistage": True, "focus_only": True, "record_exclusion": True, "focus_rows": 100003, "window_union": True, "expression_paths": True, "column_lineage": True, "empty_type_check": True, "partial_output_rejected": True}
     finally:
         if container:
@@ -406,6 +456,8 @@ if __name__ == "__main__":
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--docker", choices=["16","17","18","19"], help="Use a fresh local Docker image for the selected server version")
     parser.add_argument("--load", action="store_true")
+    parser.add_argument("--journal-size", type=int, default=0, help="Run the disposable change journal load test")
+    parser.add_argument("--wide", type=int, help="Run the isolated million-key validation instead of the compatibility suite")
     parser.add_argument("--scale", action="store_true")
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--example-report", action="store_true")

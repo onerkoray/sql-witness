@@ -31,20 +31,8 @@ use tokio_postgres_rustls::MakeRustlsConnect;
 pub struct Options {
     #[command(flatten)]
     pub selection: Selection,
-    /// Sunucu adı veya IP. TLS sertifikası bu adla eşleşmeli
-    #[arg(long)]
-    host: String,
-    #[arg(long,default_value_t=5432,value_parser=clap::value_parser!(u16).range(1..))]
-    port: u16,
-    /// PostgreSQL veritabanı adı
-    #[arg(long)]
-    database: String,
-    /// Salt okunur rol. Parola SQL_WITNESS_PGPASSWORD ortam değişkeninden okunur
-    #[arg(long)]
-    user: String,
-    /// Özel güven kökleri (PEM). Verilmezse WebPKI kökleri kullanılır
-    #[arg(long)]
-    ca: Option<PathBuf>,
+    #[command(flatten)]
+    server: Server,
     #[arg(long)]
     before: PathBuf,
     #[arg(long)]
@@ -61,12 +49,29 @@ pub struct Options {
     /// Birlikte dışlanacak en çok kayıt sayısı (1–3, varsayılan 1)
     #[arg(long,requires="trace_rows",value_parser=clap::value_parser!(u32).range(1..=3))]
     depth: Option<u32>,
+}
+#[derive(clap::Args)]
+pub(crate) struct Server {
+    /// Sunucu adı veya IP. TLS sertifikası bu adla eşleşmeli
+    #[arg(long)]
+    pub(crate) host: String,
+    #[arg(long,default_value_t=5432,value_parser=clap::value_parser!(u16).range(1..))]
+    pub(crate) port: u16,
+    /// PostgreSQL veritabanı adı
+    #[arg(long)]
+    pub(crate) database: String,
+    /// Salt okunur rol. Parola SQL_WITNESS_PGPASSWORD ortam değişkeninden okunur
+    #[arg(long)]
+    pub(crate) user: String,
+    /// Özel güven kökleri (PEM). Verilmezse WebPKI kökleri kullanılır
+    #[arg(long)]
+    ca: Option<PathBuf>,
     /// Her SQL ifadesi için sunucu zaman sınırı
     #[arg(long,default_value_t=30000,value_parser=clap::value_parser!(u32).range(1..=300000))]
-    timeout_ms: u32,
+    pub(crate) timeout_ms: u32,
 }
 
-fn connect(o: &Options) -> Result<postgres::Client> {
+pub(crate) fn connect(o: &Server) -> Result<postgres::Client> {
     ensure!(
         !o.host.is_empty() && !o.host.contains(['/', '\\']) && !o.host.starts_with('@'),
         "TCP sunucu adı gerekli"
@@ -280,6 +285,19 @@ fn read_bound(
     }
 }
 
+pub(crate) fn keyed(
+    tx: &mut Transaction<'_>,
+    sql: &str,
+    keys: &[String],
+    max: usize,
+) -> Result<audit::Table> {
+    let stmt = tx.prepare(sql)?;
+    let Output::Table(table) = read(tx, &stmt, keys, max)? else {
+        unreachable!()
+    };
+    Ok(table)
+}
+
 pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
     ensure!(
         args.probe.is_none()
@@ -326,7 +344,7 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
     );
     let after = fs::read_to_string(&o.after)?;
     let mut clients = (0..o.selection.workers())
-        .map(|_| connect(o))
+        .map(|_| connect(&o.server))
         .collect::<Result<Vec<_>>>()?;
     let mut transactions = Vec::new();
     let mut snapshot: Option<String> = None;
@@ -341,7 +359,7 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
         }
         tx.batch_execute(&format!(
             "SET LOCAL statement_timeout = {}; SET LOCAL idle_in_transaction_session_timeout = 60000",
-            o.timeout_ms
+            o.server.timeout_ms
         ))?;
         if snapshot.is_none() && o.selection.workers() > 1 {
             let id: String = tx

@@ -1,0 +1,32 @@
+{
+  "queries": [
+    {
+      "name": "amounts",
+      "key": [
+        "id"
+      ],
+      "sql": "SELECT id, region, amount FROM public.orders WHERE amount > 0"
+    },
+    {
+      "name": "regional",
+      "key": [
+        "region"
+      ],
+      "sql": "SELECT region, sum(amount)::bigint AS sales, count(*) AS orders_count FROM amounts GROUP BY region"
+    },
+    {
+      "name": "overview",
+      "key": [
+        "id"
+      ],
+      "sql": "SELECT 1 AS id, sum(sales)::bigint AS total, count(*) AS regions FROM regional"
+    },
+    {
+      "name": "tags",
+      "key": [
+        "label"
+      ],
+      "sql": "SELECT label, count(*) AS uses FROM public.labels GROUP BY label"
+    }
+  ]
+}

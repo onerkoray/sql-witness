@@ -1,5 +1,7 @@
 //! Compare keyed SQLite results across runs or under one source intervention.
 //! SQL comes exclusively from the current manifest, never from a checkpoint.
+#[path = "pg_journal.rs"]
+pub(crate) mod journal;
 use super::{Id, Source, Table, bind, lineage, quote, table, valid};
 use crate::{Args, Policy, probe, sqlite};
 use anyhow::{Context, Result, ensure};
@@ -54,6 +56,8 @@ struct Saved {
 }
 #[derive(Serialize, Deserialize, Default)]
 struct State {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    journal: Option<journal::Cursor>,
     generation: u64,
     tables: Map<String, String>,
     queries: Map<String, Saved>,
@@ -418,7 +422,7 @@ fn evaluate(
     sqlite::allow_trial(db)?;
     encode(result, args.show_keys, keys)
 }
-pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
+fn validate(args: &Args) -> Result<()> {
     ensure!(
         !args.ordered
             && args.probe.is_none()
@@ -433,13 +437,21 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
         !args.counts_only || (!args.show_keys && args.html.is_none()),
         "--counts-only ile ayrıntı kullanılamaz"
     );
+    Ok(())
+}
+pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
+    validate(args)?;
     let manifest: Manifest = serde_json::from_slice(&fs::read(&o.manifest)?)?;
-    let (checkpoint, mut previous) = if let Some(path) = &o.state {
+    let (checkpoint, previous) = if let Some(path) = &o.state {
         let (file, state) = Checkpoint::open(path)?;
         (Some(file), state)
     } else {
         (None, State::default())
     };
+    ensure!(
+        previous.journal.is_none(),
+        "PostgreSQL durum dosyası SQLite ile kullanılamaz"
+    );
     let conn = Connection::open_with_flags(&o.db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let mut db = if o.source.is_some() {
         probe::snapshot(conn)?
@@ -465,7 +477,10 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
         ensure!(valid(&db)?, "Başlangıçta yabancı anahtar ihlali");
         for p in plans.iter().filter(|p| p.sources.contains(&row.name)) {
             let mut keys = Map::new();
-            baseline.insert(&p.node.name, (evaluate(&mut db, p, args, &mut keys)?, keys));
+            baseline.insert(
+                p.node.name.clone(),
+                (evaluate(&mut db, p, args, &mut keys)?, keys),
+            );
         }
         ensure!(
             row.apply(&db, 0)? && valid(&db)?,
@@ -482,125 +497,188 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
             next.tables.insert(name, sig);
         }
     }
-    let mut reports = Vec::new();
-    let mut reused = 0;
-    let mut executed = 0;
-    let mut topology = false;
-    for p in &plans {
-        let name = &p.node.name;
-        let mut delta = Delta::default();
-        let status;
-        if o.source.is_some() {
-            if let Some((before, mut keys)) = baseline.remove(name) {
-                let after = evaluate(&mut db, p, args, &mut keys)?;
-                delta = compare(&before, &after, &keys, args.limit);
-                status = if delta.changed() {
-                    "affected"
-                } else {
-                    "unchanged"
-                };
-                executed += 1;
-            } else {
-                status = "unrelated"
-            }
-        } else {
-            let old = previous.queries.remove(name);
-            let same = old.as_ref().is_some_and(|s| {
-                s.revision == p.revision && s.sources == p.sources && s.inputs == p.inputs
-            });
-            let stable_inputs = p
-                .sources
-                .iter()
-                .all(|k| previous.tables.get(k) == next.tables.get(k));
-            let cells = if same && stable_inputs {
-                status = "reused";
-                reused += 1;
-                let cached = old.unwrap().cells;
-                ensure!(cached.len() <= args.max_rows, "Satır sınırı aşıldı");
-                ensure!(!args.strict || !cached.is_empty(), "Boş sonuç");
-                cached
-            } else {
-                let mut keys = Map::new();
-                let current = evaluate(&mut db, p, args, &mut keys)?;
-                executed += 1;
-                if let Some(saved) = old {
-                    delta = compare(&saved.cells, &current, &keys, args.limit);
-                    status = if !same {
-                        "redefined"
-                    } else if delta.changed() {
+    let mut run = Run {
+        checkpoint,
+        previous,
+        next,
+        selected,
+        baseline,
+        changed_tables,
+        events: None,
+    };
+    let summary = run.measure(args, &plans, |p, keys| evaluate(&mut db, p, args, keys))?;
+    db.execute_batch("ROLLBACK;")?;
+    run.finish(args, summary)
+}
+struct Run<'a> {
+    checkpoint: Option<Checkpoint<'a>>,
+    previous: State,
+    next: State,
+    selected: Option<Json>,
+    changed_tables: Set<String>,
+    baseline: Map<String, (Cells, Map<String, Id>)>,
+    events: Option<i64>,
+}
+struct Summary<'a> {
+    reports: Vec<Impact<'a>>,
+    reused: usize,
+    executed: usize,
+    topology: bool,
+}
+impl Run<'_> {
+    fn measure<'a>(
+        &mut self,
+        args: &Args,
+        plans: &'a [Plan],
+        mut eval: impl FnMut(&Plan, &mut Map<String, Id>) -> Result<Cells>,
+    ) -> Result<Summary<'a>> {
+        let mut reports = Vec::new();
+        let mut reused = 0;
+        let mut executed = 0;
+        let mut topology = false;
+        for p in plans {
+            let name = &p.node.name;
+            let mut delta = Delta::default();
+            let status;
+            if self.selected.is_some() {
+                if let Some((before, mut keys)) = self.baseline.remove(name) {
+                    let after = eval(p, &mut keys)?;
+                    delta = compare(&before, &after, &keys, args.limit);
+                    status = if delta.changed() {
                         "affected"
                     } else {
                         "unchanged"
                     };
+                    executed += 1;
                 } else {
-                    status = "baseline";
+                    status = "unrelated"
                 }
-                topology |= !same && previous.generation > 0;
-                current
-            };
-            next.queries.insert(
-                name.clone(),
-                Saved {
-                    revision: p.revision.clone(),
-                    sources: p.sources.clone(),
-                    inputs: p.inputs.clone(),
-                    cells,
-                },
-            );
+            } else {
+                let old = self.previous.queries.remove(name);
+                let same = old.as_ref().is_some_and(|s| {
+                    s.revision == p.revision && s.sources == p.sources && s.inputs == p.inputs
+                });
+                let stable_inputs = p.sources.iter().all(|k| {
+                    !self.changed_tables.contains(k)
+                        && self.previous.tables.get(k) == self.next.tables.get(k)
+                });
+                let cells = if same && stable_inputs {
+                    status = "reused";
+                    reused += 1;
+                    let cached = old.unwrap().cells;
+                    ensure!(cached.len() <= args.max_rows, "Satır sınırı aşıldı");
+                    ensure!(!args.strict || !cached.is_empty(), "Boş sonuç");
+                    cached
+                } else {
+                    let mut keys = Map::new();
+                    let current = eval(p, &mut keys)?;
+                    executed += 1;
+                    if let Some(saved) = old {
+                        delta = compare(&saved.cells, &current, &keys, args.limit);
+                        status = if !same {
+                            "redefined"
+                        } else if delta.changed() {
+                            "affected"
+                        } else {
+                            "unchanged"
+                        };
+                    } else {
+                        status = "baseline";
+                    }
+                    topology |= !same && self.previous.generation > 0;
+                    current
+                };
+                self.next.queries.insert(
+                    name.clone(),
+                    Saved {
+                        revision: p.revision.clone(),
+                        sources: p.sources.clone(),
+                        inputs: p.inputs.clone(),
+                        cells,
+                    },
+                );
+            }
+            reports.push(Impact {
+                name,
+                inputs: &p.inputs,
+                sources: &p.sources,
+                status,
+                delta,
+            });
         }
-        reports.push(Impact {
-            name,
-            inputs: &p.inputs,
-            sources: &p.sources,
-            status,
-            delta,
-        });
+        Ok(Summary {
+            reports,
+            reused,
+            executed,
+            topology,
+        })
     }
-    db.execute_batch("ROLLBACK;")?;
-    let removed = previous.queries.keys().collect::<Vec<_>>();
-    let affected = reports.iter().filter(|r| r.delta.changed()).count();
-    let changed_cells = reports.iter().map(|r| r.delta.changed_cells).sum::<usize>();
-    let lineage_changed = topology
-        || !removed.is_empty()
-        || (checkpoint.is_some() && !changed_tables.is_empty())
-        || affected > 0;
-    let mut output = json!({"schema_version":1,"mode":if o.source.is_some(){"source_impact"}else{"incremental"},
+    fn finish(self, args: &Args, summary: Summary<'_>) -> Result<ExitCode> {
+        let Self {
+            checkpoint,
+            previous,
+            next,
+            selected,
+            changed_tables,
+            events,
+            ..
+        } = self;
+        let Summary {
+            reports,
+            reused,
+            executed,
+            topology,
+        } = summary;
+        let removed = previous.queries.keys().collect::<Vec<_>>();
+        let affected = reports.iter().filter(|r| r.delta.changed()).count();
+        let changed_cells = reports.iter().map(|r| r.delta.changed_cells).sum::<usize>();
+        let lineage_changed = topology
+            || !removed.is_empty()
+            || (checkpoint.is_some() && !changed_tables.is_empty())
+            || affected > 0;
+        let mut output = json!({"schema_version":1,"mode":if selected.is_some(){"source_impact"}else{"incremental"},
         "executed":executed,"reused":reused,"affected":affected,"changed_cells":changed_cells,
         "removed_queries":removed.len(),"lineage_changed":lineage_changed});
-    if checkpoint.is_some() {
-        output["generation"] = json!(next.generation);
-    }
-    if !args.counts_only {
-        output["queries"] = json!(reports);
-        output["removed"] = json!(removed);
-        output["changed_tables"] = json!(changed_tables);
-        if let Some(ref source) = selected {
-            output["source"] = source.clone();
+        if let Some(n) = events {
+            output["mode"] = json!("postgres_journal");
+            output["events"] = json!(n);
+            output["cursor"] = json!(next.journal.as_ref().unwrap().position);
         }
+        if checkpoint.is_some() {
+            output["generation"] = json!(next.generation);
+        }
+        if !args.counts_only {
+            output["queries"] = json!(reports);
+            output["removed"] = json!(removed);
+            output["changed_tables"] = json!(changed_tables);
+            if let Some(ref source) = selected {
+                output["source"] = source.clone();
+            }
+        }
+        if let Some(path) = &args.html {
+            render(
+                path,
+                &reports,
+                affected,
+                changed_cells,
+                selected.as_ref(),
+                &removed,
+                events,
+            )?;
+        }
+        if let Some(file) = checkpoint {
+            file.save(&next)?;
+        }
+        writeln!(std::io::stdout().lock(), "{output}")?;
+        let fail = match args.fail_on {
+            Policy::Never => false,
+            Policy::Lineage => lineage_changed,
+            Policy::Any => affected > 0 || topology || !removed.is_empty(),
+            Policy::Summary => unreachable!(),
+        };
+        Ok(ExitCode::from(u8::from(fail)))
     }
-    if let Some(path) = &args.html {
-        render(
-            path,
-            &reports,
-            affected,
-            changed_cells,
-            selected.as_ref(),
-            &removed,
-        )?;
-    }
-    if let Some(file) = checkpoint {
-        file.save(&next)?;
-    }
-    writeln!(std::io::stdout().lock(), "{output}")?;
-    let fail = match args.fail_on {
-        Policy::Never => false,
-        Policy::Lineage => lineage_changed,
-        Policy::Any => affected > 0 || topology || !removed.is_empty(),
-        Policy::Summary => unreachable!(),
-    };
-    Ok(ExitCode::from(u8::from(fail)))
 }
-
 fn render(
     path: &Path,
     reports: &[Impact<'_>],
@@ -608,6 +686,7 @@ fn render(
     cells: usize,
     selected: Option<&Json>,
     removed: &[&String],
+    events: Option<i64>,
 ) -> Result<()> {
     use crate::html::{escape, footer, header};
     use std::fmt::Write as _;
@@ -629,6 +708,9 @@ fn render(
     <section class="panel" id="lineage"><h2>Sorgular arası etki</h2><p>{note}</p>"#,
         reports.len()
     )?;
+    if let Some(n) = events {
+        write!(h, "<p>PostgreSQL · {n} günlük olayı</p>")?;
+    }
     if let Some(row) = selected {
         write!(
             h,
@@ -688,7 +770,11 @@ fn render(
         }
         h.push_str("</details>");
     }
-    h.push_str(&footer("SQLite"));
+    h.push_str(&footer(if events.is_some() {
+        "PostgreSQL"
+    } else {
+        "SQLite"
+    }));
     let mut out = fs::File::create_new(path)?;
     out.write_all(h.as_bytes())?;
     out.sync_all()?;

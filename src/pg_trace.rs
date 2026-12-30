@@ -27,6 +27,8 @@ struct Relation {
 }
 #[path = "pg_groups.rs"]
 mod groups;
+#[path = "pg_wide.rs"]
+mod wide;
 use groups::GroupQuery;
 fn catalog(tx: &mut Transaction<'_>, name: &str) -> Result<Relation> {
     let rows = tx.query(
@@ -164,10 +166,8 @@ pub(super) fn measure(
     } else {
         o.selection.pool(o.trace_rows)?
     };
-    ensure!(
-        limit <= 262_144,
-        "PostgreSQL için --candidate-pool en fazla 262144 olabilir"
-    );
+    let wide = limit > 262_144;
+    let mut ids = [Vec::new(), Vec::new()];
     let params = target.iter().map(param).collect::<Vec<_>>();
     let mut tables = BTreeMap::new();
     let mut groups = vec![];
@@ -223,6 +223,16 @@ pub(super) fn measure(
                 continue;
             }
             let stmt = shape.candidates(input, &table.keys, limit + 1, &o.selection.targets());
+            if wide {
+                ensure!(
+                    table.keys.len() == 1
+                        && tables.values().all(|t: &Relation| t.name == table.name),
+                    "262144 üstü tarama tek tamsayı anahtarlı bir PostgreSQL tablosu gerektirir"
+                );
+                wide::collect(tx, &stmt, &params, &mut ids[side], limit)?;
+                tables.insert(input.relation.clone(), table);
+                continue;
+            }
             let mut group = vec![];
             for row in tx.query(&stmt, &params)? {
                 let id = (0..table.keys.len())
@@ -248,7 +258,19 @@ pub(super) fn measure(
         }
         shapes.push(shape);
     }
-    let (mut sources, overflow) = focus::select(groups, limit);
+    let (mut sources, overflow) = if wide {
+        let table = tables.values().next().context("Kaynak bulunamadı")?;
+        let pool = wide::Pool {
+            table,
+            shapes: &shapes,
+            keys: &o.key,
+            target: &target,
+        };
+        pool.screen(transactions, graph, base, ids, limit, o.trace_rows as usize)?
+    } else {
+        focus::select(groups, limit)
+    };
+    let tx = &mut transactions[0];
     ensure!(
         !sources.is_empty(),
         "Odak anahtarında sınanabilir kayıt bulunamadı"
@@ -269,7 +291,7 @@ pub(super) fn measure(
     }
     let full = o.selection.all_effects.then_some(max_rows);
     let mut prioritized = if explicit.is_some() { 0 } else { sources.len() };
-    if o.selection.screening() {
+    if o.selection.screening() && !wide {
         sampled |= sources.len() > o.trace_rows as usize;
         let mut workers = Vec::new();
         for tx in transactions.iter_mut() {

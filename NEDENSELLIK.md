@@ -1,5 +1,9 @@
 # SQL Witness · Bir veya daha fazla hücredeki farkı açıklama
 
+## 0.16.0 önizlemesi
+
+[SQLite ve PostgreSQL ile geniş tarama](IZLEME.md) tek tablo ve tek tamsayı anahtarda 4.194.304 adaya kadar destek sunar. Aşağıdaki 262.144 sınırı 0.15.0 ve genel tarama yolu için geçerlidir.
+
 ## Paralel kaynak taraması ve etki grafiği · 0.15.0
 
 `audit` ve `postgres` komutlarında `--explain --scan-workers 4` ile dört işçi kullanabilirsin. Varsayılan tek işçidir. Bir ile dört arasında seçim yap. `--candidate-pool` ile en çok 262.144 aday arasından seçim yapılabilir. Daraltma sonrasında en fazla 16 kayıt için açıklama aranır. Seçilenlerin dışındaki bir çözüm daha küçük olabilir.
