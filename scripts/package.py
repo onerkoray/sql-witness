@@ -67,7 +67,7 @@ if (causes.get("engine")!="sql-witness "+version or not causes.get("source_uncha
         or any(case.get(k)!=v for case in [causes]+[r.get("causal",{}) for r in pg] for k,v in expected.items())):
     raise SystemExit("Missing or stale causal validation")
 reports=[("effects-validation.json","effects-validation.json"),("causal-validation.json","causal-validation.json")]
-for kind in ["Effects","Sets","Causes"]:
+for kind in ["Effects","Sets","Causes","Screen","Screen-Wide","Joint"]:
     for suffix in ["","-Postgres"]:
         name=kind+suffix
         reports.append((f"SQL-Witness-{name}.html",name.lower()+".html"))
@@ -81,7 +81,7 @@ for src, dest in reports+[("scale-sqlite.json","scale-sqlite.json"), ("scale-pos
     if (root / src).read_bytes() != (root / "web" / dest).read_bytes():
         raise SystemExit(f"Stale site asset {dest}")
 common = ["LICENSE", "SQL-Witness-Tree.html", "SQL-Witness-Tree-Postgres.html", "load-sqlite.json", "load-postgres.json", "PERFORMANS.md", "SQL-Witness-Stages-Postgres.html", "stages-validation.json", "SQL-Witness-Postgres.html", "SQL-Witness-Focus.html", "focus-validation.json", "SQL-Witness-Window.html", "SQL-Witness-Lineage.html", "VERI-KOKENI.md", "lineage-validation.json", "POSTGRESQL.md", "postgres-validation.json", "SQL-Witness-Audit.html", "AUDIT.md", "benchmark.json", "KARSILASTIRMA.md", "README.md", "FAZLAR.md", "validation.json", "SQL-Witness-Demo.html", "examples"]
-common.extend(["NEDENSELLIK.md","SQL-Witness-Joint.html","SQL-Witness-Screen.html","screen-validation.json",
+common.extend(["NEDENSELLIK.md","screen-validation.json",
                "shapley-validation.json","scale-sqlite.json", "scale-postgres.json"])
 common.extend(src for src,_ in reports)
 source = common + ["vercel.json", ".vercelignore", ".gitattributes", "src", "tests", ".github", "scripts", ".gitignore", "web", "Cargo.lock", "Cargo.toml",

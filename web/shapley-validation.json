@@ -1,0 +1,30 @@
+{
+  "engine": "sql-witness 0.14.0-dev.1",
+  "data": "examples/causes.sql",
+  "seeds": 100,
+  "permutations": 512,
+  "nominal": 0.95,
+  "method": "normal_approximation",
+  "results": {
+    "11": {
+      "known_share": -12.5,
+      "mean_absolute_error": 0.52890625,
+      "covered": 95
+    },
+    "12": {
+      "known_share": -7.5,
+      "mean_absolute_error": 0.4658203125,
+      "covered": 95
+    },
+    "13": {
+      "known_share": -7.5,
+      "mean_absolute_error": 0.47578125,
+      "covered": 96
+    },
+    "14": {
+      "known_share": -2.5,
+      "mean_absolute_error": 0.2994140625,
+      "covered": 96
+    }
+  }
+}

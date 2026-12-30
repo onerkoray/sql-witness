@@ -964,7 +964,7 @@ fn render(args: &Args, r: Report) -> Result<ExitCode> {
 fn save(r: &Report, path: &std::path::Path, affected: usize) -> Result<()> {
     use crate::html::escape;
     use std::fmt::Write as _;
-    let mut h = include_str!("header.html").to_string();
+    let mut h = crate::html::header();
     let d = &r.difference;
     let s = &r.search;
     if r.lineage.as_ref().is_some_and(|g| g.focus_only) {
@@ -1065,16 +1065,11 @@ fn save(r: &Report, path: &std::path::Path, affected: usize) -> Result<()> {
             escape(&serde_json::to_string_pretty(x)?)
         )?;
     }
-    write!(
-        h,
-        "<footer>SQL Witness {} · {}</footer></main></body></html>",
-        env!("CARGO_PKG_VERSION"),
-        if r.mode == "postgres_keyed" {
-            "PostgreSQL"
-        } else {
-            "SQLite"
-        }
-    )?;
+    h.push_str(&crate::html::footer(if r.mode == "postgres_keyed" {
+        "PostgreSQL"
+    } else {
+        "SQLite"
+    }));
     let mut out = fs::OpenOptions::new()
         .write(true)
         .create_new(true)

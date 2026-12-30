@@ -807,6 +807,7 @@ name = "sql-witness"
 version = "0.14.0-dev.1"
 dependencies = [
  "anyhow",
+ "base64",
  "clap",
  "postgres",
     "rand",

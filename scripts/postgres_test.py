@@ -163,6 +163,10 @@ def exercise(exe, bindir, openssl, folder, docker):
         causal = causal_test.exercise(run,folder,True,args.example_report,ROOT/"examples")
         admin_query(example("screen.sql")+" GRANT SELECT ON public.ledger TO witness_reader;")
         screening = screen_test.exercise(run,folder/"screen.html")
+        if args.example_report:
+            wide = folder/"screen-wide.html"
+            screen_test.exercise(run, wide, 16)
+            (ROOT/"SQL-Witness-Screen-Wide-Postgres.html").write_bytes(wide.read_bytes())
         assert admin_query("SELECT count(*) FROM public.ledger")=="8192"
         # A composite key must be excluded as a tuple, never as a product
         # of independent key lists. Both columns have repeated values.

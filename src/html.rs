@@ -4,6 +4,7 @@ use crate::{
     label,
 };
 use anyhow::Result;
+use base64::prelude::{BASE64_STANDARD, Engine};
 use std::{fmt::Write as _, fs::OpenOptions, io::Write, path::Path};
 
 pub(crate) fn escape(s: &str) -> String {
@@ -31,8 +32,50 @@ fn stat(s: &Summary) -> String {
     )
 }
 
+// A downloaded report must not contact a server, even for its typefaces.
+pub(crate) fn header() -> String {
+    let mut kit = include_str!("../web/kit.css").to_owned();
+    macro_rules! embed {
+        ($font:literal) => {
+            kit = kit.replace(
+                concat!("url(fonts/", $font, ")"),
+                &format!(
+                    "url(data:font/woff2;base64,{})",
+                    BASE64_STANDARD.encode(include_bytes!(concat!("../web/fonts/", $font)))
+                ),
+            );
+        };
+    }
+    embed!("inter-latin-wght-normal.woff2");
+    embed!("inter-latin-ext-wght-normal.woff2");
+    embed!("jetbrains-mono-latin-wght-normal.woff2");
+    embed!("jetbrains-mono-latin-ext-wght-normal.woff2");
+    let mark = include_str!("../web/favicon.svg").trim();
+    include_str!("header.html")
+        .replace("__FAVICON__", &BASE64_STANDARD.encode(mark))
+        .replace("__BRAND__", mark)
+        .replace("__REPORT_CSS__", include_str!("report.css"))
+        .replace(
+            "__LICENSES__",
+            concat!(
+                include_str!("../web/kit-LICENSE.txt"),
+                "\n",
+                include_str!("../web/fonts/OFL-Inter.txt"),
+                "\n",
+                include_str!("../web/fonts/OFL-JetBrainsMono.txt")
+            ),
+        )
+        .replace("__KIT_CSS__", &kit)
+}
+
+pub(crate) fn footer(note: &str) -> String {
+    include_str!("footer.html")
+        .replace("__VERSION__", env!("CARGO_PKG_VERSION"))
+        .replace("__NOTE__", note)
+}
+
 pub fn save(path: &Path, r: &Report) -> Result<()> {
-    let mut h = String::from(include_str!("header.html"));
+    let mut h = header();
     let total = r.unchanged + r.summary_changed + r.contribution_changed;
     write!(
         h,
@@ -151,11 +194,9 @@ pub fn save(path: &Path, r: &Report) -> Result<()> {
         }
         h.push_str("</section>");
     }
-    write!(
-        h,
-        "<footer>SQL Witness {} · Farkların beklenen iş kuralına uyup uymadığını inceleyin.</footer></main></body></html>",
-        env!("CARGO_PKG_VERSION")
-    )?;
+    h.push_str(&footer(
+        "Farkların beklenen iş kuralına uyup uymadığını inceleyin.",
+    ));
     let mut f = OpenOptions::new().write(true).create_new(true).open(path)?;
     f.write_all(h.as_bytes())?;
     f.sync_all()?;

@@ -89,8 +89,9 @@ def sqlite(exe, retained=10):
         assert db.read_bytes() == original
         report.update(source_unchanged=True, database="SQLite",
                       engine=subprocess.check_output([exe,"--version"],text=True).strip())
-        if retained == 10:
-            (ROOT/"SQL-Witness-Screen.html").write_bytes(html.read_bytes())
+        if retained in (10,16):
+            name = "Screen-Wide" if retained == 16 else "Screen"
+            (ROOT/f"SQL-Witness-{name}.html").write_bytes(html.read_bytes())
         return report
 
 

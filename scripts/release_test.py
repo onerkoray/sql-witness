@@ -48,7 +48,8 @@ def check():
             dist.extractall(d)
             folder = Path(d)
             exe = folder / "sql-witness.exe"
-            for label in ["Effects","Effects-Postgres","Sets","Sets-Postgres","Causes","Causes-Postgres"]:
+            for label in ["Effects","Effects-Postgres","Sets","Sets-Postgres","Causes","Causes-Postgres",
+                          "Joint","Joint-Postgres","Screen","Screen-Postgres","Screen-Wide","Screen-Wide-Postgres"]:
                 assert site.read("web/"+label.lower()+".html")==dist.read("SQL-Witness-"+label+".html")
             assert site.read("web/effects-validation.json")==dist.read("effects-validation.json")
             assert site.read("web/causal-validation.json")==dist.read("causal-validation.json")
