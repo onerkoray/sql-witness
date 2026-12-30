@@ -208,6 +208,10 @@ Rust ve C derleyicisi bulunan sistemlerde `cargo test --locked` ve `cargo build 
 
 ## Doğrulama ve proje sayfası
 
+Yayımlanan sürümü kontrol etmek için [canlı yayın testini](https://github.com/onerkoray/sql-witness/actions/workflows/live.yml) çalıştır. Aynı testi Node.js 22 ve Chrome kurulu bir makinede `npm ci --ignore-scripts` ve `node scripts/live-test.mjs` ile başlatabilirsin. Bu test canlı siteyi ve OSS kaydını masaüstü ve mobil genişliklerinde açar. GitHub sürümünden üç arşivi indirir, [SHA-256 listesini](SHA256SUMS.txt) ve her dosyanın özetini denetler. İndirdiği uygulamayı çalıştırmaz.
+
+Windows paketinde imza yoktur. İndirdiğin dosyanın özetini PowerShell’de `Get-FileHash .\SQL-Witness-0.13.0-Windows-x64.zip -Algorithm SHA256` ile hesaplayabilirsin.
+
 Kaynak paketinde `python -B benchmark.py target/windows/release/sql-witness.exe` ölçümleri üretir. `python -B verify.py target/windows/release/sql-witness.exe --stress` bağımsız kontrolleri çalıştırır. Python 3.10+ gerekir. `--atlas` yerel weather.sqlite dosyasını, `--pg-bin` PostgreSQL kurulumunun bin klasörünü alır. İkincisi geçici bir dizinde yeni bir küme oluşturur, sunucuyu tek kullanıcı kipinde ağ dinleyicisi olmadan çalıştırır, ardından geçici dosyaları temizler. Var olan PostgreSQL kümesine bağlanmaz.
 
 `web/index.html` ana sayfası İngilizce açılır. TR düğmesiyle Türkçeye geçilir. Demo cihazda sql.js çalıştırır. HTML raporu Rust aracının çıktısıdır. Ortak site kiti ve yazı tipleri için lisans dosyaları `web` içinde yer alır. SQL Witness kaynak kodu [MIT](LICENSE) lisanslıdır. Site kiti, logolar, üçüncü taraf bağımlılıklar, yazı tipleri ve dış veri kaynakları kendi koşullarına tabidir.
