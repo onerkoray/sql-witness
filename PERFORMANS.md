@@ -1,32 +1,32 @@
-# SQL Witness 0.13.0 · Yerel veri kökeni yük testi
+# SQL Witness 0.14.0 · Yerel veri kökeni yük testi
 
 Windows 11 x64 · 16 mantıksal işlemci · release derlemeleri · sentetik veri
 
-## 100.000 satırda sürüm karşılaştırması
+## 100.000 satırda sorgu süreleri
 
-Aynı veritabanı ve aynı sorgular üzerinde 0.10.0 ve 0.13.0 sırayla çalıştırıldı. Gruplu pencere için medyan süre SQLite’ta %72,55, PostgreSQL’de %69,50 azaldı. Özyinelemeli sorgu bu değişiklikten etkilenmeyen kontrol örneğidir. Tüm süreler milisaniye cinsinden istek başına medyandır.
+0.14.0 ile yapılan yerel ölçümlerde istek başına medyan süreler milisaniye cinsinden verilmiştir. Aynı makinede başka doğrulamalar da çalıştığı için bu değerler doğrudan sürüm karşılaştırması için kullanılmamalıdır.
 
-| Veritabanı | İş yükü | 0.10.0 tek istemci | 0.13.0 tek istemci | 0.13.0 iki istemci |
-|---|---|---:|---:|---:|
-| SQLite | Özyinelemeli CTE | 43,75 | 42,89 | 46,17 |
-| SQLite | Gruplu pencere | 894,01 | 245,45 | 251,03 |
-| PostgreSQL 19.0 | Özyinelemeli CTE | 110,81 | 110,14 | 108,44 |
-| PostgreSQL 19.0 | Gruplu pencere | 1.277,75 | 389,65 | 415,24 |
+| Veritabanı | İş yükü | Tek istemci | İki istemci |
+|---|---|---:|---:|
+| SQLite | Özyinelemeli CTE | 62,24 | 60,81 |
+| SQLite | Gruplu pencere | 347,06 | 384,21 |
+| PostgreSQL 19.0 | Özyinelemeli CTE | 109,28 | 184,75 |
+| PostgreSQL 19.0 | Gruplu pencere | 417,42 | 473,32 |
 
 [SQLite ölçümleri](load-sqlite.json) · [PostgreSQL ölçümleri](load-postgres.json)
 
-- Her sorgu ve sürüm için bir ısınma ve beş sıralı çalışma yapıldı. Sürümlerin sırası her turda değişti. 0.13.0 ile ayrıca iki işçi dört istek çalıştırdı. Her motor için 20 güncel ve 12 önceki sürüm doğrulaması yapıldı. Isınma süreleri tablodan çıkarıldı.
-- İlk sorgu 100000 numaralı kayıttan köke giden 10 kaydı bulur. İkinci sorgu dörderli grupları 16 bölüme dağıtır. `HAVING COUNT(*)=4` sonrasında 24999 ve 24983 numaralı gruplardan sekiz aday gelir. Her iki sürümde de birincil anahtar, `parent_id` ve `(zone, bucket)` indeksleri vardır.
+- Her sorguda bir ısınma ve beş sıralı çalışma yapıldı. İki işçiyle dört istek daha çalıştırıldı. Her motor için 20 çalışma doğrulandı. Isınma süreleri tablodan çıkarıldı.
+- İlk sorgu 100000 numaralı kayıttan köke giden 10 kaydı bulur. İkinci sorgu dörderli grupları 16 bölüme dağıtır. `HAVING COUNT(*)=4` sonrasında 24999 ve 24983 numaralı gruplardan sekiz aday gelir. Her iki sorguda da birincil anahtar, `parent_id` ve `(zone, bucket)` indeksleri vardır.
 - Sorgu çifti aynı SQL’i kullanır. Adaylar, başlangıç toplamı ve her kayıt çıkarıldıktan sonra beklenen hücre kaybı ya da yeni toplam Python ile bağımsız hesaplandı. Yeni sürümde gruplu pencere sorgusunun `lookup` yolunu kullandığı kontrol edildi.
 
 ## İki milyon satırda indeks ve eşzamanlılık
 
-Aşağıdaki deney yalnızca 0.13.0 kullanır. Aynı birincil anahtarlı tabloya `(zone, bucket, amount)` indeksi eklenmeden önce ve sonra ölçüm yapıldı. Dört ve sekiz istemci deneyleri de ek indeksle çalıştı. Son sütun dışındaki sayılar istek başına medyan milisaniyedir.
+Aşağıdaki deney yalnızca 0.14.0 kullanır. Aynı birincil anahtarlı tabloya `(zone, bucket, amount)` indeksi eklenmeden önce ve sonra ölçüm yapıldı. Dört ve sekiz istemci deneyleri de ek indeksle çalıştı. Son sütun dışındaki sayılar istek başına medyan milisaniyedir.
 
 | Motor | Yalnız PK · 1 | İndeksli · 1 | İndeksli · 4 | İndeksli · 8 | 8 istemciyle istek/sn |
 |---|---:|---:|---:|---:|---:|
-| SQLite | 2.018,17 | 193,49 | 254,17 | 415,46 | 18,14 |
-| PostgreSQL 19.0 | 3.243,88 | 252,68 | 310,87 | 463,25 | 15,53 |
+| SQLite | 3.156,01 | 250,20 | 357,84 | 571,41 | 13,37 |
+| PostgreSQL 19.0 | 4.297,83 | 319,31 | 415,66 | 551,56 | 12,63 |
 
 [SQLite ham süreleri](scale-sqlite.json) · [PostgreSQL ham süreleri](scale-postgres.json) · [Test kodu](scripts/scale.py)
 

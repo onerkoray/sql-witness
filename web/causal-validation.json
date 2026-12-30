@@ -7,6 +7,7 @@
   "replayed": true,
   "budget_checked": true,
   "redaction": true,
+  "joint_solutions": 2,
   "deep_cases": [
     {
       "records": 8,
@@ -21,6 +22,6 @@
       "subsets": 1023
     }
   ],
-  "engine": "sql-witness 0.13.0",
+  "engine": "sql-witness 0.14.0",
   "source_unchanged": true
 }

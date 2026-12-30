@@ -1,12 +1,12 @@
 # SQL Witness · Bir veya daha fazla hücredeki farkı açıklama
 
-## Binlerce kayıtta aday seçimi ve Shapley tahmini · 0.14.0-dev.1
+## Binlerce kayıtta aday seçimi ve Shapley tahmini · 0.14.0
 
 [Raporu indirip tarayıcıda aç](SQL-Witness-Screen.html#lineage) · [SQLite ve PostgreSQL sonuçları](screen-validation.json) · [Test kodu](scripts/screen_test.py)
 
 8.192 satırlı örnekte yeni sorgu, en az bir işaretli kayıt kaldığı sürece toplama 30 ekler. Tek başına hiçbir kaydı çıkarmak bu farkı kapatmaz. İşaretli kayıtlar 1777, 5321 ve 8189'dur. Üçünü birlikte çıkarmak iki sonucu da 8.189 yapar.
 
-Yeni bir dosya kullanarak geliştirme dalının kökünde çalıştır.
+Kaynak paketinin kökünde yeni bir veritabanı dosyası kullan. Windows paketinde derleme adımını atla ve programı `.\sql-witness.exe` yolundan çalıştır.
 
 ~~~powershell
 cargo build --locked --release
@@ -47,13 +47,13 @@ python -B scripts/calibrate.py .\target\release\sql-witness.exe
 
 İki denemede de 8.192 satır ve 95 grup sorgusu kullanıldı. On kayıt seçildiğinde 175 sıralı ve 839 ek küme denendi. Bu küçük örnekte tam tarama da benzer maliyettedir. 16 kayıt seçildiğinde 65.535 olasılığın 696'sı sıralı aramada ve 8.868'i katkı tahmininde denendi. Bu sayılara grup sorguları ve ilk çözümün tekrar kontrolü dahil değildir. [Sonuç dosyası](screen-validation.json) her kurulum için tek yerel çalışmanın süresini içerir. Üretim gecikmesini veya kapasiteyi ölçmez.
 
-## Ortak açıklama · 0.14.0-dev.1
+## Ortak açıklama · 0.14.0
 
 [İki hücreli örnek rapor](SQL-Witness-Joint.html#lineage). Satış raporunda indirim uygulanınca toplam 140'tan 110'a düşüyor. Yeni sorgu 13 numaralı satışı yalnızca tutar en az 30 ise işaretliyor. Tutar 25 olduğu için işaretli satış sayısı 1'den 0'a iniyor.
 
 Toplamı eşitleyen dört çift var. İşaretli satış sayısını eşitlemek için 13 numaralı satışı çıkarmak yeterli. **İki hücreyi birlikte eşitleyen en küçük kümeler 11 ile 13 ve 12 ile 13.** İlk çiftte her iki sorgu 55 ve 0, ikincisinde 75 ve 0 döndürüyor.
 
-Bu dalı `cargo build --locked` ile derle ve aşağıdaki satış örneğindeki gibi `sales.sqlite` dosyasını oluştur. Kaynak deposunun kökünde şu örneği kullan.
+Kaynak kodunu `cargo build --locked` ile derle ve aşağıdaki satış örneğindeki gibi `sales.sqlite` dosyasını oluştur. Kaynak deposunun kökünde şu örneği kullan.
 
 ~~~powershell
 .\target\debug\sql-witness.exe audit --db sales.sqlite --key id --before examples/joint-before.sql --after examples/joint-after.sql --lineage --focus "[1]" --column total --also-column flagged --trace-rows 4 --depth 1 --worlds 1 --explain --show-keys --html joint.html

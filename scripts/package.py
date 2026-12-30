@@ -66,7 +66,24 @@ expected={"minimum_size":2,"solutions":4,"subsets":15,"permutations":24,
 if (causes.get("engine")!="sql-witness "+version or not causes.get("source_unchanged")
         or any(case.get(k)!=v for case in [causes]+[r.get("causal",{}) for r in pg] for k,v in expected.items())):
     raise SystemExit("Missing or stale causal validation")
-reports=[("effects-validation.json","effects-validation.json"),("causal-validation.json","causal-validation.json")]
+screen = json.loads((root/"screen-validation.json").read_text(encoding="utf-8"))
+calibration = json.loads((root/"shapley-validation.json").read_text(encoding="utf-8"))
+engine = "sql-witness " + version
+if (calibration["engine"] != engine or calibration["seeds"] != 100
+        or calibration["nominal"] != 0.95 or calibration["permutations"] != 512
+        or any(case["joint_solutions"] != 2 for case in [causes]+[r["causal"] for r in pg])):
+    raise SystemExit("Missing Shapley calibration or joint explanation results")
+for name, retained, examined in [("sqlite",10,175),("wide",16,696)]:
+    run = screen[name]
+    if (run["engine"] != engine or not run["source_unchanged"] or run["pool"] != 8192
+            or run["retained"] != retained or run["minimum"] != 3 or run["ordered_masks"] != examined
+            or run["sampling"]["permutations"] != 1024 or run["sampling"]["confidence"] != 0.95
+            or set(run["estimates"]) != {"1777","5321","8189"}):
+        raise SystemExit(f"Missing screening validation for {name}")
+if (screen["postgres"] != [dict(database=r["server"],screening=r["screening"],engine=r["engine"]) for r in pg]
+        or any(r["screening"]["estimates"] != screen["sqlite"]["estimates"] for r in pg)):
+    raise SystemExit("PostgreSQL screening validation differs from measured results")
+reports=[(name+"-validation.json",name+"-validation.json") for name in ("effects","causal","screen","shapley")]
 for kind in ["Effects","Sets","Causes","Screen","Screen-Wide","Joint"]:
     for suffix in ["","-Postgres"]:
         name=kind+suffix
@@ -81,8 +98,7 @@ for src, dest in reports+[("scale-sqlite.json","scale-sqlite.json"), ("scale-pos
     if (root / src).read_bytes() != (root / "web" / dest).read_bytes():
         raise SystemExit(f"Stale site asset {dest}")
 common = ["LICENSE", "SQL-Witness-Tree.html", "SQL-Witness-Tree-Postgres.html", "load-sqlite.json", "load-postgres.json", "PERFORMANS.md", "SQL-Witness-Stages-Postgres.html", "stages-validation.json", "SQL-Witness-Postgres.html", "SQL-Witness-Focus.html", "focus-validation.json", "SQL-Witness-Window.html", "SQL-Witness-Lineage.html", "VERI-KOKENI.md", "lineage-validation.json", "POSTGRESQL.md", "postgres-validation.json", "SQL-Witness-Audit.html", "AUDIT.md", "benchmark.json", "KARSILASTIRMA.md", "README.md", "FAZLAR.md", "validation.json", "SQL-Witness-Demo.html", "examples"]
-common.extend(["NEDENSELLIK.md","screen-validation.json",
-               "shapley-validation.json","scale-sqlite.json", "scale-postgres.json"])
+common.extend(["NEDENSELLIK.md","scale-sqlite.json", "scale-postgres.json"])
 common.extend(src for src,_ in reports)
 source = common + ["vercel.json", ".vercelignore", ".gitattributes", "src", "tests", ".github", "scripts", ".gitignore", "web", "Cargo.lock", "Cargo.toml",
                    "build-windows.ps1", "verify.py", "benchmark.py", "katkilar.py", "test_katkilar.py", "package.json", "package-lock.json"]

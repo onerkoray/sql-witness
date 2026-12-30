@@ -1,8 +1,8 @@
 "use strict";
 const $=s=>document.querySelector(s);
 const translations={
- previewLink:"0.14.0 önizleme · 8.192 kayıt arasından üç kaydı bul ↓",
- previewCode:"0.14.0 önizleme · Kaynak kodu ↗",
+ previewLink:"0.14.0 · 8.192 kayıt arasından üç kaydı bul ↓",
+ previewCode:"0.14.0 · Kaynak kodu ↗",
  screenTitle:"30 birimlik farkı hangi üç kayıt açıklıyor?",
  shortlist:"Analiz için seçilecek kayıt sayısı",
  poolLabel:"Aday",keptLabel:"Seçilen",minLabel:"En küçük küme",

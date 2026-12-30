@@ -1,5 +1,5 @@
 {
-  "engine": "sql-witness 0.13.0",
+  "engine": "sql-witness 0.14.0",
   "database": "PostgreSQL 19.0",
   "platform": "Windows-11-10.0.26300-SP0",
   "logical_cpus": 16,
@@ -14,68 +14,44 @@
       "focus": 1,
       "candidates": 10,
       "serial_ms": [
-        104.78,
-        110.14,
-        107.8,
-        111.14,
-        136.62
+        109.28,
+        105.9,
+        112.23,
+        110.29,
+        107.94
       ],
-      "serial_median_ms": 110.14,
+      "serial_median_ms": 109.28,
       "parallel_ms": [
-        121.08,
-        111.77,
-        105.11,
-        101.19
+        247.32,
+        245.9,
+        123.61,
+        116.24
       ],
-      "parallel_median_ms": 108.44,
-      "parallel_max_ms": 121.08,
-      "throughput_per_second": 17.92,
-      "control": {
-        "engine": "sql-witness 0.10.0",
-        "serial_ms": [
-          110.81,
-          122.35,
-          100.87,
-          110.76,
-          114.01
-        ],
-        "median_ms": 110.81,
-        "speedup": 1.01
-      }
+      "parallel_median_ms": 184.75,
+      "parallel_max_ms": 247.32,
+      "throughput_per_second": 10.78
     },
     {
       "name": "grouped_window",
       "focus": 24999,
       "candidates": 8,
       "serial_ms": [
-        379.55,
-        504.17,
-        389.65,
-        384.15,
-        395.49
+        423.05,
+        406.3,
+        405.08,
+        420.39,
+        417.42
       ],
-      "serial_median_ms": 389.65,
+      "serial_median_ms": 417.42,
       "parallel_ms": [
-        413.55,
-        413.98,
-        416.49,
-        426.45
+        421.74,
+        420.72,
+        524.91,
+        527.75
       ],
-      "parallel_median_ms": 415.24,
-      "parallel_max_ms": 426.45,
-      "throughput_per_second": 4.75,
-      "control": {
-        "engine": "sql-witness 0.10.0",
-        "serial_ms": [
-          1221.48,
-          1222.01,
-          1329.66,
-          1283.33,
-          1277.75
-        ],
-        "median_ms": 1277.75,
-        "speedup": 3.28
-      }
+      "parallel_median_ms": 473.32,
+      "parallel_max_ms": 527.75,
+      "throughput_per_second": 4.21
     }
   ],
   "source_unchanged": true

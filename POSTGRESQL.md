@@ -1,4 +1,4 @@
-# SQL Witness 0.13.0 · PostgreSQL
+# SQL Witness 0.14.0 · PostgreSQL
 
 [Satış örneği](SQL-Witness-Causes-Postgres.html#lineage) dört kaynak kaydının 15 alt kümesini aynı anlık görüntüde sınar. [Açıklama kılavuzu](NEDENSELLIK.md) en küçük küme ve katkı payları için gereken seçenekleri gösterir. PostgreSQL deneyi satırları sorgu girdisinden dışlar. Yabancı anahtarların gerçek bir DELETE işleminde doğuracağı sonuçları modellemez.
 

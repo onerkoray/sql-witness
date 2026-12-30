@@ -1,8 +1,8 @@
-# SQL Witness · 0.14.0-dev.1
+# SQL Witness · 0.14.0
 
-Bu geliştirme dalı [birden fazla hücreyi birlikte açıklamayı](NEDENSELLIK.md), binlerce kayıttan aday seçmeyi ve güven aralıklı Shapley tahminini destekler. [8.192 kayıtlı örnek raporu](SQL-Witness-Screen.html#lineage) yerel tarayıcıda aç. [Test sonuçları](screen-validation.json) ve [örnekleme denetimi](shapley-validation.json) sentetik veriye aittir. Aşağıdaki indirme bağlantısı 0.13.0 sürümüne gider. Yeni seçenekler için bu dalı derle.
+0.14.0 ile [birden fazla hücreyi birlikte açıklayabilir](NEDENSELLIK.md), binlerce kayıt arasından aday seçebilir ve Shapley katkılarını güven aralıklarıyla inceleyebilirsin. [8.192 kayıtlı canlı örneği dene](https://sqlwitness.korayoner.dev/#causal-lab) veya [çevrimdışı raporu](SQL-Witness-Screen.html#lineage) aç. [Arama sonuçları](screen-validation.json) ve [örnekleme denetimi](shapley-validation.json) yerel sentetik verilere dayanır.
 
-[Canlı demo](https://sqlwitness.korayoner.dev/) · [İndir](https://github.com/onerkoray/sql-witness/releases/tag/v0.13.0) · [OSS dizini](https://oss.korayoner.dev/#sqlwitness) · [Hata bildir](https://github.com/onerkoray/sql-witness/issues) · [MIT](LICENSE)
+[Canlı demo](https://sqlwitness.korayoner.dev/) · [İndir](https://github.com/onerkoray/sql-witness/releases/tag/v0.14.0) · [OSS dizini](https://oss.korayoner.dev/#sqlwitness) · [Hata bildir](https://github.com/onerkoray/sql-witness/issues) · [MIT](LICENSE)
 
 Trace a result back to its source records in SQLite and PostgreSQL. Compare two queries, identify the smallest sets of selected records that explain a difference and measure their contributions. [Try the interactive example](https://sqlwitness.korayoner.dev/#cause-demo).
 
@@ -212,7 +212,7 @@ Rust ve C derleyicisi bulunan sistemlerde `cargo test --locked` ve `cargo build 
 
 Yayımlanan sürümü kontrol etmek için [canlı yayın testini](https://github.com/onerkoray/sql-witness/actions/workflows/live.yml) çalıştır. Aynı testi Node.js 22 ve Chrome kurulu bir makinede `npm ci --ignore-scripts` ve `node scripts/live-test.mjs` ile başlatabilirsin. Bu test canlı siteyi ve OSS kaydını masaüstü ve mobil genişliklerinde açar. GitHub sürümünden üç arşivi indirir, [SHA-256 listesini](SHA256SUMS.txt) ve her dosyanın özetini denetler. İndirdiği uygulamayı çalıştırmaz.
 
-Windows paketinde imza yoktur. İndirdiğin dosyanın özetini PowerShell’de `Get-FileHash .\SQL-Witness-0.13.0-Windows-x64.zip -Algorithm SHA256` ile hesaplayabilirsin.
+Windows paketinde imza yoktur. İndirdiğin dosyanın özetini PowerShell’de `Get-FileHash .\SQL-Witness-0.14.0-Windows-x64.zip -Algorithm SHA256` ile hesaplayabilirsin.
 
 Kaynak paketinde `python -B benchmark.py target/windows/release/sql-witness.exe` ölçümleri üretir. `python -B verify.py target/windows/release/sql-witness.exe --stress` bağımsız kontrolleri çalıştırır. Python 3.10+ gerekir. `--atlas` yerel weather.sqlite dosyasını, `--pg-bin` PostgreSQL kurulumunun bin klasörünü alır. İkincisi geçici bir dizinde yeni bir küme oluşturur, sunucuyu tek kullanıcı kipinde ağ dinleyicisi olmadan çalıştırır, ardından geçici dosyaları temizler. Var olan PostgreSQL kümesine bağlanmaz.
 

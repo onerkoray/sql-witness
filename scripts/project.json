@@ -5,7 +5,7 @@
   "line": "compare the rows behind a total",
   "repo": "onerkoray/sql-witness",
   "licence": "MIT",
-  "binaryTag": "v0.13.0",
+  "binaryTag": "v0.14.0",
   "group": "Databases",
   "detail": "Compare two SQL queries in SQLite or PostgreSQL. Trace a result to its source records and find the smallest set of selected records that explains a difference.",
   "action": "Try the demo",

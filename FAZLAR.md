@@ -1,6 +1,6 @@
 # SQL Witness · 1.0 yol haritası
 
-30 Aralık 2026 · Windows x64 geliştirme önizlemesi 0.13.0
+30 Aralık 2026 · Kararlı sürüm 0.14.0 · Windows x64 ve kaynak kodu
 
 **Ürün kararı** — İlk kullanıcı, bir SQL raporunun eski ve yeni sürümünü inceleyen geliştirici. Ürün, aynı toplamı veren iki sorgu arasında değişen kayıtları gösterecek. Mümkünse sonucu ayıran tek hücrelik bir değişikliği tekrar çalıştırarak doğrulayacak.
 
@@ -11,8 +11,8 @@
 | 1 | SQLite karşılaştırması | Sıra değişiminden etkilenmeden kimlik, değer, grup ve tekrar sayısındaki farkı bul. Yanlış tip ve yarım sonuçları reddet. | Windows üzerinde geçti |
 | 2 | Karşı örnek üretimi | Tek hücrede seçilen mesafeleri küçükten büyüğe sına. İlk duruma dönüp sonuçları kontrol et. Aynı değişikliği ikinci kez doğrula. | Sınırlı arama geçti |
 | 3 | Geliştirici deneyimi | CLI, JSON, HTML, iki sorgu planı, söküp takılabilir veri aktarımı, çevrimdışı örnekler. | PostgreSQL 19 örneği ve SQLite geçti |
-| 4 | OSS sayfası ve dağıtım | İki dil, iki tema, gerçek SQL örnekleri, katalog bağlantısı, kaynak ve Windows indirmeleri. | Yerel önizleme. Canlı yayın bekliyor |
-| 5 | Doğruluk ve ölçek | Bağımsız sonuç karşılaştırması, yazma sırasında tutarlı okuma, tamsayı taşması, 1 milyonuncu kayıtta fark. | Windows x64 ve iki bellek profili geçti. Linux ve macOS sonuçları bekleniyor |
+| 4 | OSS sayfası ve dağıtım | İki dil, iki tema, gerçek SQL örnekleri, katalog bağlantısı, kaynak ve Windows indirmeleri. | Canlı demo ve katalog bağlantısı doğrulandı |
+| 5 | Doğruluk ve ölçek | Bağımsız sonuç karşılaştırması, yazma sırasında tutarlı okuma, tamsayı taşması, 1 milyonuncu kayıtta fark. | Windows x64 ve iki bellek profili geçti. Platform sonuçları GitHub Actions üzerinden izlenir |
 | 6 | Daha geniş SQL desteği | Doğrudan PostgreSQL bağlantısı, salt okunur tekrarlanabilir işlem ve sürümler arası doğrulama. | Windows x64 istemcisinde PostgreSQL 16–19 geçti |
 | 7 | Gerçek ekiplerde pilot | Üç ekibin ikişer raporunda doğru teşhise kadar geçen süreyi mevcut yöntemle karşılaştır. En az iki ekip ikinci incelemede aracı tekrar kullansın. | Pilot verisi yok |
 | 8 | Kararlı sürüm | Paket ve kaynak eşleşmesi, temiz kurulum, işletim sistemi matrisi, bağımsız inceleme, lisans ve yayın kararı. | 1.0 adayı henüz yok |
@@ -29,7 +29,7 @@ Bu ölçütler proje için önerilen hedefler. Sürüm numarası, test sonuçlar
 
 - [audit](AUDIT.md) sonuç anahtarı, hücre farkı, kaynak kayıt etkisi ve kısıtları denetlenen sonlu örnek aramasını bir araya getirir. İki kayıt birlikte değiştiğinde ortaya çıkan bir hata, tekrar ve geri alma ile sınandı.
 
-## Veri kökeni · 0.6.0–0.13.0
+## Veri kökeni · 0.6.0–0.14.0
 
 - [Hücre grafiği](SQL-Witness-Audit.html#lineage) ile doğrudan sütun kaynağı, tekli ve ortak kayıt etkileri, değişen kaynakların CI denetimi eklendi. [Bağımsız doğrulama](lineage-validation.json) 16 hücrede 28 etkiyi doğruladı.
 - 0.6.1 sürümünde hesaplanan alanlar için mantıksal SQL yolları eklendi. Birleştirme ve filtre koşulları hücreye değer sağlayan alanlardan ayrı gösterilir.
@@ -40,6 +40,7 @@ Bu ölçütler proje için önerilen hedefler. Sürüm numarası, test sonuçlar
 - 0.11.0 ile gruplu pencerelerde bölüm seçimi eklendi. [İki milyon satırlık yerel sınamada](PERFORMANS.md) iki indeks düzeni ve 1, 4, 8 istemci denendi. İki motor da 12 adayın etkilerini doğruladı.
 - 0.12.0 ile INTERSECT, EXCEPT ve tek düzeyli ilişkili sorgularda aday keşfi eklendi. [Hücre etkisi sınaması](effects-validation.json) seçili kayıtların çıkarılmasını ve tamsayı değişikliklerini iki sorgunun bütün sonuçlarında kontrol eder.
 - 0.13.0 ile [nedensel açıklama](NEDENSELLIK.md) eklendi. Seçili kaynaklar içinde en küçük kayıt kümelerini bulur, ilkini yeniden sınar ve geçerli tam taramalarda tamsayı sonuçların farkını paylaştırır. [Bağımsız kontrol](causal-validation.json) dört satışın bütün ekleme sıralarını ve daha büyük iki aramayı kapsar.
+- 0.14.0 ile sekiz hücreye kadar ortak açıklama, 8.192 adaylı örnekte grup testleriyle daraltma ve güven aralıklı Shapley tahmini eklendi. En küçük küme garantisi seçilen kayıtlarla sınırlıdır.
 - 1.0 öncesinde uzun süreli yük, dengesiz bölüm büyüklükleri, diğer işletim sistemleri ve pilot sonuçları açık kalıyor. Canlı üretim ölçümü yapılmadı.
 
 ## Faz 6 · PostgreSQL
@@ -63,7 +64,7 @@ Kontrol grubu, aynı sorguları GROUP BY ile sayıp trueup ile inceleyen ekipten
 - Windows paketi, kaynak arşivi ve sitenin indirdiği dosyalar aynı sürümü taşımalı. Her sürüm adayı için boyut ve SHA-256 özeti saklanmalı.
 - Bir bulgu yanlışlıkla “aynı” gösteriliyorsa veya başarısız sorgu geçerli sayılıyorsa sürüm adayı durdurulmalı. Hata için tekrarlanabilir test eklenmeli.
 - İşletim sistemi ve PostgreSQL matrisinde yalnızca geçen yapıların desteği duyurulmalı.
-- Kaynak kodu MIT lisanslıdır. Proje adresi https://sqlwitness.korayoner.dev/ olarak belirlendi. İmzalama yöntemi kararlı sürüm öncesinde kesinleştirilmeli. Site kitinin lisansı uygulamanın tamamını kapsamaz.
+- Kaynak kodu MIT lisanslıdır. Proje adresi https://sqlwitness.korayoner.dev/ olarak belirlendi. Windows arşivi imzasızdır. SHA-256 özetleri sürümle birlikte yayımlanır. Site kitinin lisansı uygulamanın tamamını kapsamaz.
 - Bağımsız güvenlik ve kullanılabilirlik incelemesi ile pilot sonucunu sürüm notunda kaydet. Geçmiş kararlı pakete dönüş yolunu dene.
 
 ## Kanıtlar ve yöntem
