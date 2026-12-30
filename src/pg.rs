@@ -1,4 +1,4 @@
-//! One TLS connection and one read-only snapshot for both PostgreSQL statements.
+//! TLS connections sharing one read-only snapshot for both PostgreSQL statements.
 #[path = "pg_trace.rs"]
 mod trace;
 use crate::audit::lineage::{Lineage, Origin, Plan, Selection};
@@ -325,30 +325,48 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
         "--explain için pozitif --trace-rows gerekli"
     );
     let after = fs::read_to_string(&o.after)?;
-    let mut client = connect(o)?;
-    let mut tx = client
-        .build_transaction()
-        .isolation_level(IsolationLevel::RepeatableRead)
-        .read_only(true)
-        .start()?;
-    tx.batch_execute(&format!(
-        "SET LOCAL statement_timeout = {}; SET LOCAL idle_in_transaction_session_timeout = 60000",
-        o.timeout_ms
-    ))?;
+    let mut clients = (0..o.selection.workers())
+        .map(|_| connect(o))
+        .collect::<Result<Vec<_>>>()?;
+    let mut transactions = Vec::new();
+    let mut snapshot: Option<String> = None;
+    for client in &mut clients {
+        let mut tx = client
+            .build_transaction()
+            .isolation_level(IsolationLevel::RepeatableRead)
+            .read_only(true)
+            .start()?;
+        if let Some(id) = &snapshot {
+            tx.batch_execute(&format!("SET TRANSACTION SNAPSHOT '{id}'"))?;
+        }
+        tx.batch_execute(&format!(
+            "SET LOCAL statement_timeout = {}; SET LOCAL idle_in_transaction_session_timeout = 60000",
+            o.timeout_ms
+        ))?;
+        if snapshot.is_none() && o.selection.workers() > 1 {
+            let id: String = tx
+                .query_one("SELECT pg_catalog.pg_export_snapshot()", &[])?
+                .try_get(0)?;
+            ensure!(
+                !id.is_empty() && id.bytes().all(|c| c.is_ascii_hexdigit() || c == b'-'),
+                "Geçersiz PostgreSQL anlık görüntü kimliği"
+            );
+            snapshot = Some(id);
+        }
+        transactions.push(tx);
+    }
+    let tx = &mut transactions[0];
     let (a_sql, b_sql) = (before, after);
     let before = tx.prepare(&a_sql).context("Önceki PostgreSQL sorgusu")?;
     let after = tx.prepare(&b_sql).context("Yeni PostgreSQL sorgusu")?;
     let plans = if o.selection.lineage {
-        Some([
-            origins(&mut tx, &before, &a_sql)?,
-            origins(&mut tx, &after, &b_sql)?,
-        ])
+        Some([origins(tx, &before, &a_sql)?, origins(tx, &after, &b_sql)?])
     } else {
         None
     };
     let mut baseline = |stmt: &postgres::Statement, sql: &str| -> Result<Output> {
         if !o.selection.focus_only {
-            return read(&mut tx, stmt, &o.key, args.max_rows);
+            return read(tx, stmt, &o.key, args.max_rows);
         }
         ensure!(stmt.params().is_empty(), "Parametresiz sorgu gerekli");
         let target = o.selection.id()?.context("--focus gerekli")?;
@@ -356,7 +374,7 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
             .context("--focus-only için sorgu aşamaları çözümlenemedi")?;
         let filtered = tx.prepare(&shape.filtered(&o.key, &target, true))?;
         let params = target.iter().map(trace::param).collect::<Vec<_>>();
-        let out = read_bound(&mut tx, &filtered, &o.key, args.max_rows, &params)?;
+        let out = read_bound(tx, &filtered, &o.key, args.max_rows, &params)?;
         if let Output::Table(t) = &out {
             ensure!(
                 t.rows.keys().all(|k| k == &target),
@@ -369,7 +387,9 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
     let b = baseline(&after, &b_sql).context("Yeni PostgreSQL sorgusu")?;
     match (a, b) {
         (Output::Bag(a), Output::Bag(b)) => {
-            tx.rollback().context("PostgreSQL işlemi kapatılamadı")?;
+            for tx in transactions.into_iter().rev() {
+                tx.rollback().context("PostgreSQL işlemi kapatılamadı")?;
+            }
             crate::emit(args, engine::compare(a, b, args.show_keys, args.limit))
         }
         (Output::Table(a), Output::Table(b)) => {
@@ -378,7 +398,7 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
                 .transpose()?;
             if o.trace_rows > 0 || o.selection.source.is_some() {
                 trace::measure(
-                    &mut tx,
+                    &mut transactions,
                     o,
                     args.max_rows,
                     [&a_sql, &b_sql],
@@ -386,7 +406,9 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
                     lineage.as_mut().context("Veri kökeni gerekli")?,
                 )?;
             }
-            tx.rollback().context("PostgreSQL işlemi kapatılamadı")?;
+            for tx in transactions.into_iter().rev() {
+                tx.rollback().context("PostgreSQL işlemi kapatılamadı")?;
+            }
             audit::postgres_report(args, &o.key, a, b, lineage)
         }
         _ => unreachable!(),

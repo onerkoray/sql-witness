@@ -161,7 +161,7 @@ impl Column {
 impl Lineage {
     pub(crate) fn sample(
         &mut self,
-        mut query: impl FnMut(u32) -> Result<Option<[Table; 2]>>,
+        mut query: impl FnMut(&[u32]) -> Result<Vec<Option<[Table; 2]>>>,
     ) -> Result<()> {
         let Some(cfg) = self.sampling else {
             return Ok(());
@@ -176,6 +176,26 @@ impl Lineage {
         let mut order = (0..first.direct.len()).collect::<Vec<_>>();
         let mut rng = StdRng::seed_from_u64(cfg.seed);
         let mut additional = 0;
+        // Schedule each missing mask at most once, in first-use order. Replaying
+        // the seeded permutations keeps accumulation identical to a serial run.
+        let mut scheduled = Vec::new();
+        let batch = self.scan_workers.unwrap_or(1);
+        if batch > 1 {
+            let mut seen = first.tests.iter().map(Option::is_some).collect::<Vec<_>>();
+            let mut plan = order.clone();
+            let mut planner = StdRng::seed_from_u64(cfg.seed);
+            for _ in 0..cfg.samples {
+                plan.shuffle(&mut planner);
+                let mut mask = 0usize;
+                for &i in &plan {
+                    mask |= 1 << i;
+                    if !std::mem::replace(&mut seen[mask], true) {
+                        scheduled.push(mask as u32)
+                    }
+                }
+            }
+        }
+        let mut replies = Vec::new().into_iter();
         'samples: for count in 1..=cfg.samples {
             order.shuffle(&mut rng);
             let mut mask = 0usize;
@@ -186,7 +206,24 @@ impl Lineage {
                 };
                 if active.cache[next].is_none() {
                     additional += 1;
-                    let Some(pair) = query(next as u32)? else {
+                    if replies.len() == 0 {
+                        let single = [next as u32];
+                        let tasks = if batch == 1 {
+                            &single[..]
+                        } else {
+                            let start = additional - 1;
+                            &scheduled[start..scheduled.len().min(start + batch * 8)]
+                        };
+                        replies = query(tasks)?.into_iter();
+                        ensure!(replies.len() == tasks.len(), "Eksik örnekleme deneyi");
+                    }
+                    if batch > 1 {
+                        ensure!(
+                            scheduled[additional - 1] == next as u32,
+                            "Örnekleme sırası değişti"
+                        );
+                    }
+                    let Some(pair) = replies.next().unwrap() else {
                         for c in &mut cols {
                             c.failure = Some("invalid_subsets")
                         }

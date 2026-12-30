@@ -1,6 +1,8 @@
 //! Keyed result comparison, deletion sensitivity and finite SQLite instance search.
 #[path = "lineage.rs"]
 pub(crate) mod lineage;
+#[path = "parallel.rs"]
+pub(crate) mod parallel;
 use crate::{Args, Policy, engine::Key, probe, sqlite};
 use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{
@@ -248,7 +250,7 @@ impl Source {
         };
         params.extend(self.id.iter().map(bind));
         let prev = db.total_changes();
-        match db.execute(&sql, params_from_iter(params)) {
+        match db.prepare_cached(&sql)?.execute(params_from_iter(params)) {
             Err(e) if e.sqlite_error_code() == Some(ErrorCode::ConstraintViolation) => Ok(false),
             n => {
                 ensure!(
@@ -487,6 +489,46 @@ fn valid(db: &Connection) -> Result<bool> {
         [],
         |r| r.get(0),
     )?)
+}
+
+// Screen large single-key groups in bounded statements. Mixed tables and
+// composite keys retain the exact per-row path. Only bind data, never SQL.
+fn exclude_group(db: &Connection, mut rows: &[&Source]) -> Result<bool> {
+    while let Some(first) = rows.first() {
+        let count = if first.keys.len() == 1 {
+            rows.iter()
+                .take(256)
+                .take_while(|r| r.name == first.name && r.keys == first.keys)
+                .count()
+        } else {
+            1
+        };
+        if count == 1 {
+            if !first.apply(db, 0)? {
+                return Ok(false);
+            }
+        } else {
+            let sql = format!(
+                "DELETE FROM main.{} WHERE {} IN ({})",
+                quote(&first.name),
+                quote(&first.keys[0]),
+                vec!["?"; count].join(",")
+            );
+            let before = db.total_changes();
+            let params = params_from_iter(rows[..count].iter().map(|r| bind(&r.id[0])));
+            match db.prepare_cached(&sql)?.execute(params) {
+                Err(e) if e.sqlite_error_code() == Some(ErrorCode::ConstraintViolation) => {
+                    return Ok(false);
+                }
+                n => ensure!(
+                    n? == count && db.total_changes() - before == count as u64,
+                    "Beklenmeyen toplu kaynak değişikliği"
+                ),
+            }
+        }
+        rows = &rows[count..];
+    }
+    Ok(true)
 }
 
 // Foreign keys are checked on the final state. No cascades or trigger side effects
@@ -779,6 +821,22 @@ fn analyze(args: &Args, o: &Options) -> Result<Report> {
         );
         let (mut rows, mut sampled, mut prioritized) =
             sources(&mut db, &tables, o, &q, lineage.as_mut())?;
+        // Clone the private snapshot, never reopen the live database.
+        let mut replicas = Vec::new();
+        for _ in 1..o.selection.workers() {
+            let mut copy = Connection::open_in_memory()?;
+            let step = rusqlite::backup::Backup::new(&db, &mut copy)?.step(-1)?;
+            ensure!(
+                matches!(step, rusqlite::backup::StepResult::Done),
+                "Tarama kopyası alınamadı"
+            );
+            sqlite::start(&mut copy)?;
+            copy.execute_batch("PRAGMA foreign_keys=OFF;")?;
+            sqlite::guard(&mut copy, true)?;
+            ensure!(q.read(&copy)? == pair, "Tarama başlangıcı uyuşmuyor");
+            sqlite::allow_trial(&mut copy)?;
+            replicas.push(copy);
+        }
         if let Some(graph) = &mut lineage
             && o.selection.screening()
         {
@@ -788,24 +846,25 @@ fn analyze(args: &Args, o: &Options) -> Result<Report> {
                 o.trace_rows as usize,
                 &mut prioritized,
                 pair.each_ref(),
-                |drop| {
-                    db.execute_batch("BEGIN;")?;
-                    let result = (|| {
-                        for source in drop {
-                            if !source.apply(&db, 0)? {
+                |groups| {
+                    let mut workers = std::iter::once(&mut db)
+                        .chain(replicas.iter_mut())
+                        .collect::<Vec<_>>();
+                    parallel::ordered(&mut workers, groups, |conn, drop| {
+                        let db = &mut **conn;
+                        db.execute_batch("BEGIN;")?;
+                        let result = (|| {
+                            if !exclude_group(db, drop)? || !valid(db)? {
                                 return Ok(None);
                             }
-                        }
-                        if !valid(&db)? {
-                            return Ok(None);
-                        }
-                        sqlite::guard(&mut db, true)?;
-                        let p = q.read(&db);
-                        sqlite::allow_trial(&mut db)?;
-                        p.map(Some)
-                    })();
-                    db.execute_batch("ROLLBACK;")?;
-                    result
+                            sqlite::guard(db, true)?;
+                            let p = q.read(db);
+                            sqlite::allow_trial(db)?;
+                            p.map(Some)
+                        })();
+                        db.execute_batch("ROLLBACK;")?;
+                        result
+                    })
                 },
             )?;
         }
@@ -859,7 +918,10 @@ fn analyze(args: &Args, o: &Options) -> Result<Report> {
             });
         }
         if let Some(graph) = &mut lineage {
-            graph.joint(&mut db, &q, &rows, &pair)?;
+            let mut workers = std::iter::once(&mut db)
+                .chain(replicas.iter_mut())
+                .collect::<Vec<_>>();
+            graph.joint(&mut workers, &q, &rows, &pair)?;
         }
         if let Some(graph) = &mut lineage {
             graph.compare_effects();

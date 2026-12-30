@@ -142,13 +142,14 @@ impl Trial {
 }
 
 pub(super) fn measure(
-    tx: &mut Transaction<'_>,
+    transactions: &mut [Transaction<'_>],
     o: &Options,
     max_rows: usize,
     sql: [&str; 2],
     base: [&Table; 2],
     graph: &mut Lineage,
 ) -> Result<()> {
+    let tx = &mut transactions[0];
     let explicit = o.selection.source_id()?;
     let target = if explicit.is_some() {
         vec![]
@@ -266,45 +267,38 @@ pub(super) fn measure(
     let mut prioritized = if explicit.is_some() { 0 } else { sources.len() };
     if o.selection.screening() {
         sampled |= sources.len() > o.trace_rows as usize;
-        let probes = shapes
-            .iter()
-            .map(|shape| GroupQuery::new(tx, shape, &tables, &sources, &o.key, &target))
-            .collect::<Result<Vec<_>>>()?;
-        let mut run = |drop: &[&Source]| -> Result<[Table; 2]> {
-            Ok([
-                probes[0].read(tx, &o.key, &target, drop)?,
-                probes[1].read(tx, &o.key, &target, drop)?,
-            ])
-        };
-        for (replay, original) in run(&[])?.iter().zip(base) {
-            ensure!(
-                replay.columns == original.columns
-                    && replay.rows.get(&target) == original.rows.get(&target),
-                "Grup deneyi başlangıcı doğrulanamadı"
-            );
+        let mut workers = Vec::new();
+        for tx in transactions.iter_mut() {
+            let probes = shapes
+                .iter()
+                .map(|shape| GroupQuery::new(tx, shape, &tables, &sources, &o.key, &target))
+                .collect::<Result<Vec<_>>>()?;
+            for (probe, original) in probes.iter().zip(base) {
+                let replay = probe.read(tx, &o.key, &target, &[])?;
+                ensure!(
+                    replay.columns == original.columns
+                        && replay.rows.get(&target) == original.rows.get(&target),
+                    "Grup deneyi başlangıcı doğrulanamadı"
+                );
+            }
+            workers.push((tx, probes));
         }
         graph.narrow(
             &mut sources,
             o.trace_rows as usize,
             &mut prioritized,
             base,
-            |drop| run(drop).map(Some),
+            |groups| {
+                crate::audit::parallel::ordered(&mut workers, groups, |(tx, probes), drop| {
+                    Ok(Some([
+                        probes[0].read(tx, &o.key, &target, drop)?,
+                        probes[1].read(tx, &o.key, &target, drop)?,
+                    ]))
+                })
+            },
         )?;
     }
-    let trials = shapes
-        .iter()
-        .map(|s| {
-            Trial::prepare(
-                tx,
-                s,
-                &tables,
-                &sources,
-                &o.key,
-                if full.is_some() { &[] } else { &target },
-            )
-        })
-        .collect::<Result<Vec<_>>>()?;
-    let check = |tx: &mut Transaction<'_>| -> Result<()> {
+    let check = |tx: &mut Transaction<'_>, trials: &[Trial]| -> Result<()> {
         for (trial, original) in trials.iter().zip(base) {
             let replay = trial.read(tx, &o.key, 0, full)?;
             if full.is_some() {
@@ -320,28 +314,66 @@ pub(super) fn measure(
         }
         Ok(())
     };
-    check(tx)?;
+    let mut workers = Vec::new();
+    for tx in transactions.iter_mut() {
+        let trials = shapes
+            .iter()
+            .map(|s| {
+                Trial::prepare(
+                    tx,
+                    s,
+                    &tables,
+                    &sources,
+                    &o.key,
+                    if full.is_some() { &[] } else { &target },
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        check(tx, &trials)?;
+        workers.push((tx, trials));
+    }
     let depth = o.depth.unwrap_or(1).min(sources.len() as u32);
     graph.attach(&sources, sampled, depth, prioritized, true)?;
-    for mask in graph.masks() {
-        let a = trials[0].read(tx, &o.key, mask as i32, full)?;
-        let b = trials[1].read(tx, &o.key, mask as i32, full)?;
-        if mask.count_ones() == 1 {
-            graph.impact(mask.trailing_zeros() as usize, None, base, Some([&a, &b]))?;
+    let batch = if workers.len() == 1 || full.is_some() {
+        1
+    } else {
+        workers.len() * 8
+    };
+    let mut run = |masks: &[u32]| {
+        crate::audit::parallel::ordered(&mut workers, masks, |(tx, trials), &mask| {
+            let mut pair = [
+                trials[0].read(tx, &o.key, mask as i32, full)?,
+                trials[1].read(tx, &o.key, mask as i32, full)?,
+            ];
+            if full.is_some() && mask.count_ones() > 1 && o.selection.explain {
+                for table in &mut pair {
+                    table.rows.retain(|k, _| k == &target);
+                }
+            }
+            Ok(Some(pair))
+        })
+    };
+    for masks in graph.masks().chunks(batch) {
+        for (&mask, result) in masks.iter().zip(run(masks)?) {
+            let pair = result.context("Eksik PostgreSQL deneyi")?;
+            if mask.count_ones() == 1 {
+                graph.impact(
+                    mask.trailing_zeros() as usize,
+                    None,
+                    base,
+                    Some(pair.each_ref()),
+                )?;
+            }
+            graph.record(mask, base, Some(pair.each_ref()));
         }
-        graph.record(mask, base, Some([&a, &b]));
     }
     if let Some(mask) = graph.replay_mask() {
-        let a = trials[0].read(tx, &o.key, mask as i32, full)?;
-        let b = trials[1].read(tx, &o.key, mask as i32, full)?;
-        graph.verify_explanation([&a, &b])?;
+        let pair = run(&[mask])?
+            .remove(0)
+            .context("PostgreSQL açıklaması doğrulanamadı")?;
+        graph.verify_explanation(pair.each_ref())?;
     }
-    graph.sample(|mask| {
-        Ok(Some([
-            trials[0].read(tx, &o.key, mask as i32, full)?,
-            trials[1].read(tx, &o.key, mask as i32, full)?,
-        ]))
-    })?;
+    graph.sample(run)?;
     if let Some(spec) = &o.vary {
         let context = EditContext {
             shapes: &shapes,
@@ -350,9 +382,11 @@ pub(super) fn measure(
             base,
             max_rows,
         };
-        context.measure(tx, spec, &sources, graph)?;
+        context.measure(workers[0].0, spec, &sources, graph)?;
     }
-    check(tx)?;
+    for (tx, trials) in &mut workers {
+        check(tx, trials)?;
+    }
     graph.compare_effects();
     Ok(())
 }

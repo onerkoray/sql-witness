@@ -1,0 +1,286 @@
+{
+  "sqlite": {
+    "engine": "sql-witness 0.15.0-dev.1",
+    "scope": "local_synthetic",
+    "database": "SQLite",
+    "pool": 100000,
+    "known_sources": [
+      20000,
+      50001,
+      99997
+    ],
+    "retained": 10,
+    "minimum": 3,
+    "probes": 127,
+    "ordered_masks": 175,
+    "sampling": {
+      "absolute_bound": 32,
+      "additional_masks": 620,
+      "confidence": 0.95,
+      "interval_method": "hoeffding",
+      "permutations": 256,
+      "seed": 2026
+    },
+    "serial_parallel_equal": true,
+    "source_unchanged": true,
+    "elapsed_ms": {
+      "1": [
+        11751.28,
+        11347.98,
+        9788.25
+      ],
+      "4": [
+        5818.65,
+        6166.58,
+        3190.72
+      ]
+    },
+    "median_ms": {
+      "1": 11347.98,
+      "4": 5818.65
+    }
+  },
+  "sqlite_limit": {
+    "engine": "sql-witness 0.15.0-dev.1",
+    "scope": "local_synthetic",
+    "database": "SQLite",
+    "pool": 262144,
+    "known_sources": [
+      52428,
+      131073,
+      262141
+    ],
+    "retained": 10,
+    "minimum": 3,
+    "probes": 127,
+    "ordered_masks": 175,
+    "sampling": {
+      "absolute_bound": 32,
+      "additional_masks": 620,
+      "confidence": 0.95,
+      "interval_method": "hoeffding",
+      "permutations": 256,
+      "seed": 2026
+    },
+    "serial_parallel_equal": true,
+    "source_unchanged": true,
+    "elapsed_ms": {
+      "1": [
+        20584.53
+      ],
+      "4": [
+        12769.66
+      ]
+    },
+    "median_ms": {
+      "1": 20584.53,
+      "4": 12769.66
+    }
+  },
+  "postgres": [
+    {
+      "engine": "sql-witness 0.15.0-dev.1",
+      "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
+      "read_only": true,
+      "tls_verified": true,
+      "snapshot_during_commit": true,
+      "parallel_snapshot_equal": true,
+      "screening": {
+        "pool": 8192,
+        "retained": 10,
+        "group_probes": 95,
+        "minimum": 3,
+        "ordered_masks": 175,
+        "space": 1023,
+        "estimates": {
+          "1777": {
+            "interval": [
+              7.274031343518761,
+              12.706437406481239
+            ],
+            "mean": 9.990234375,
+            "standard_error": 0.4420496210061043
+          },
+          "5321": {
+            "interval": [
+              7.244734468518761,
+              12.677140531481239
+            ],
+            "mean": 9.9609375,
+            "standard_error": 0.44172399427401926
+          },
+          "8189": {
+            "interval": [
+              7.332625093518761,
+              12.765031156481239
+            ],
+            "mean": 10.048828125,
+            "standard_error": 0.44269447026381453
+          }
+        },
+        "sampling": {
+          "absolute_bound": 32,
+          "additional_masks": 839,
+          "confidence": 0.95,
+          "interval_method": "hoeffding",
+          "permutations": 1024,
+          "seed": 2026
+        },
+        "elapsed_ms": 5592.94
+      }
+    },
+    {
+      "engine": "sql-witness 0.15.0-dev.1",
+      "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
+      "read_only": true,
+      "tls_verified": true,
+      "snapshot_during_commit": true,
+      "parallel_snapshot_equal": true,
+      "screening": {
+        "pool": 8192,
+        "retained": 10,
+        "group_probes": 95,
+        "minimum": 3,
+        "ordered_masks": 175,
+        "space": 1023,
+        "estimates": {
+          "1777": {
+            "interval": [
+              7.274031343518761,
+              12.706437406481239
+            ],
+            "mean": 9.990234375,
+            "standard_error": 0.4420496210061043
+          },
+          "5321": {
+            "interval": [
+              7.244734468518761,
+              12.677140531481239
+            ],
+            "mean": 9.9609375,
+            "standard_error": 0.44172399427401926
+          },
+          "8189": {
+            "interval": [
+              7.332625093518761,
+              12.765031156481239
+            ],
+            "mean": 10.048828125,
+            "standard_error": 0.44269447026381453
+          }
+        },
+        "sampling": {
+          "absolute_bound": 32,
+          "additional_masks": 839,
+          "confidence": 0.95,
+          "interval_method": "hoeffding",
+          "permutations": 1024,
+          "seed": 2026
+        },
+        "elapsed_ms": 5110.26
+      }
+    },
+    {
+      "engine": "sql-witness 0.15.0-dev.1",
+      "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
+      "read_only": true,
+      "tls_verified": true,
+      "snapshot_during_commit": true,
+      "parallel_snapshot_equal": true,
+      "screening": {
+        "pool": 8192,
+        "retained": 10,
+        "group_probes": 95,
+        "minimum": 3,
+        "ordered_masks": 175,
+        "space": 1023,
+        "estimates": {
+          "1777": {
+            "interval": [
+              7.274031343518761,
+              12.706437406481239
+            ],
+            "mean": 9.990234375,
+            "standard_error": 0.4420496210061043
+          },
+          "5321": {
+            "interval": [
+              7.244734468518761,
+              12.677140531481239
+            ],
+            "mean": 9.9609375,
+            "standard_error": 0.44172399427401926
+          },
+          "8189": {
+            "interval": [
+              7.332625093518761,
+              12.765031156481239
+            ],
+            "mean": 10.048828125,
+            "standard_error": 0.44269447026381453
+          }
+        },
+        "sampling": {
+          "absolute_bound": 32,
+          "additional_masks": 839,
+          "confidence": 0.95,
+          "interval_method": "hoeffding",
+          "permutations": 1024,
+          "seed": 2026
+        },
+        "elapsed_ms": 6760.0
+      }
+    },
+    {
+      "engine": "sql-witness 0.15.0-dev.1",
+      "server": "PostgreSQL 19.0",
+      "read_only": true,
+      "tls_verified": true,
+      "snapshot_during_commit": true,
+      "parallel_snapshot_equal": true,
+      "screening": {
+        "pool": 8192,
+        "retained": 10,
+        "group_probes": 95,
+        "minimum": 3,
+        "ordered_masks": 175,
+        "space": 1023,
+        "estimates": {
+          "1777": {
+            "interval": [
+              7.274031343518761,
+              12.706437406481239
+            ],
+            "mean": 9.990234375,
+            "standard_error": 0.4420496210061043
+          },
+          "5321": {
+            "interval": [
+              7.244734468518761,
+              12.677140531481239
+            ],
+            "mean": 9.9609375,
+            "standard_error": 0.44172399427401926
+          },
+          "8189": {
+            "interval": [
+              7.332625093518761,
+              12.765031156481239
+            ],
+            "mean": 10.048828125,
+            "standard_error": 0.44269447026381453
+          }
+        },
+        "sampling": {
+          "absolute_bound": 32,
+          "additional_masks": 839,
+          "confidence": 0.95,
+          "interval_method": "hoeffding",
+          "permutations": 1024,
+          "seed": 2026
+        },
+        "elapsed_ms": 4600.52
+      }
+    }
+  ]
+}

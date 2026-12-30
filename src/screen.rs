@@ -112,7 +112,7 @@ impl Lineage {
         keep: usize,
         prioritized: &mut usize,
         base: [&Table; 2],
-        mut run: impl FnMut(&[&Source]) -> Result<Option<[Table; 2]>>,
+        mut run: impl FnMut(&[Vec<&Source>]) -> Result<Vec<Option<[Table; 2]>>>,
     ) -> Result<()> {
         let pool = rows.len();
         let mut report = Report {
@@ -130,22 +130,30 @@ impl Lineage {
             return Ok(());
         }
         let mut probes = 0;
-        let mut probe = |context: &[Range<usize>], range: Range<usize>| -> Result<Signals> {
-            let group = context
-                .iter()
-                .cloned()
-                .chain([range])
-                .flatten()
-                .map(|i| &rows[i])
-                .collect::<Vec<_>>();
-            let response = run(&group)?;
-            if response.is_none() {
-                report.rejected += 1;
-            }
-            Ok(response.and_then(|pair| observe(&self.cells, pair.each_ref())))
-        };
+        let mut probe =
+            |context: &[Range<usize>], ranges: Vec<Range<usize>>| -> Result<Vec<Signals>> {
+                let groups = ranges
+                    .into_iter()
+                    .map(|range| {
+                        context
+                            .iter()
+                            .cloned()
+                            .chain([range])
+                            .flatten()
+                            .map(|i| &rows[i])
+                            .collect()
+                    })
+                    .collect::<Vec<Vec<_>>>();
+                let replies = run(&groups)?;
+                anyhow::ensure!(replies.len() == groups.len(), "Eksik grup deneyi");
+                report.rejected += replies.iter().filter(|v| v.is_none()).count();
+                Ok(replies
+                    .into_iter()
+                    .map(|response| response.and_then(|pair| observe(&self.cells, pair.each_ref())))
+                    .collect())
+            };
         let before = observe(&self.cells, base);
-        let after = probe(&[], 0..pool)?;
+        let after = probe(&[], std::iter::once(0..pool).collect())?.remove(0);
         probes += 1;
         let mut blocks = vec![Block {
             range: 0..pool,
@@ -167,11 +175,11 @@ impl Lineage {
             let mid = parent.range.start + parent.range.len() / 2;
             let l = parent.range.start..mid;
             let r = mid..parent.range.end;
-            let left = probe(&parent.context, l.clone())?;
-            let right = probe(&parent.context, r.clone())?;
+            let results = probe(&parent.context, vec![l.clone(), r.clone()])?;
+            let (left, right) = (&results[0], &results[1]);
             probes += 2;
-            blocks.push(parent.child(l.clone(), r.clone(), &left, &right));
-            blocks.push(parent.child(r, l, &right, &left));
+            blocks.push(parent.child(l.clone(), r.clone(), left, right));
+            blocks.push(parent.child(r, l, right, left));
             if blocks
                 .iter()
                 .filter(|b| b.range.len() == 1 && b.rank.0 > 0)

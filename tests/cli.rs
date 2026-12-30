@@ -1880,3 +1880,76 @@ fn explanation_requires_a_real_target_and_explicit_trial_budget() {
         assert!(output.stdout.is_empty());
     }
 }
+
+#[test]
+fn parallel_explanations_are_deterministic_and_keep_redaction() {
+    let a = "SELECT 1 id,COUNT(*) val,COUNT(*) n FROM labels";
+    let b = "SELECT 1 id,COUNT(*)+COUNT(CASE WHEN label='c' THEN 1 END) val,COUNT(CASE WHEN label!='c' THEN 1 END) n FROM labels";
+    for show in [true, false] {
+        let mut flags = vec![
+            "--lineage",
+            "--key",
+            "id",
+            "--focus",
+            "[1]",
+            "--explain",
+            "--column",
+            "val",
+            "--also-column",
+            "n",
+            "--depth",
+            "1",
+            "--trace-rows",
+            "3",
+            "--explain-budget",
+            "4",
+            "--shapley-samples",
+            "64",
+            "--shapley-seed",
+            "19",
+        ];
+        if show {
+            flags.push("--show-keys");
+        }
+        let mut serial = report(audit(a, b, &flags), 0);
+        assert_eq!(serial["lineage"]["explanation"]["minimum_size"], 1);
+        assert_eq!(
+            serial["lineage"]["explanation"]["additional"][0]["replayed"],
+            true
+        );
+        for workers in ["2", "3", "4"] {
+            let mut parallel = flags.clone();
+            parallel.extend(["--scan-workers", workers]);
+            let value = report(audit(a, b, &parallel), 0);
+            serial["lineage"]["scan_workers"] =
+                serde_json::json!(workers.parse::<usize>().unwrap());
+            assert_eq!(value, serial);
+            if !show {
+                assert_eq!(value["lineage"]["explanation"]["attribution"], "redacted");
+            }
+        }
+    }
+}
+#[test]
+fn scan_workers_are_bounded_and_require_explanation() {
+    let sql = "SELECT 1 id,COUNT(*) val FROM labels";
+    for worker in ["0", "5", "1"] {
+        let mut flags = vec![
+            "--lineage",
+            "--key",
+            "id",
+            "--focus",
+            "[1]",
+            "--column",
+            "val",
+            "--scan-workers",
+            worker,
+        ];
+        if worker != "1" {
+            flags.push("--explain")
+        }
+        let out = audit(sql, sql, &flags);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(out.stdout.is_empty());
+    }
+}

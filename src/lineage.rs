@@ -40,12 +40,15 @@ pub(crate) struct Selection {
     /// Açıklama için en çok kaç boş olmayan alt küme incelensin (varsayılan 255)
     #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(1..=65535))]
     pub(crate) explain_budget: Option<u32>,
-    /// Grup deneylerinden önce toplanacak kaynak adayı sayısı (1–65536)
-    #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(1..=65536))]
+    /// Grup deneylerinden önce toplanacak kaynak adayı sayısı (1–262144)
+    #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(1..=262144))]
     candidate_pool: Option<u32>,
     /// Kaynak grubu deneylerinin üst sınırı (varsayılan 127)
     #[arg(long,requires="candidate_pool",value_parser=clap::value_parser!(u32).range(3..=4095))]
     screen_budget: Option<u32>,
+    /// Aynı anlık görüntüde paralel analiz işçisi sayısı (1–4, varsayılan 1)
+    #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(1..=4))]
+    scan_workers: Option<u32>,
     /// Eksik taramada yaklaşık Shapley için bağımsız sıralama sayısı (30–100000)
     #[arg(long,requires="explain",value_parser=clap::value_parser!(u32).range(30..=100000))]
     shapley_samples: Option<u32>,
@@ -57,6 +60,9 @@ pub(crate) struct Selection {
     shapley_bound: Option<u64>,
 }
 impl Selection {
+    pub(crate) fn workers(&self) -> usize {
+        self.scan_workers.unwrap_or(1) as usize
+    }
     pub(crate) fn pool(&self, trace: u32) -> Result<usize> {
         let cap = self.candidate_pool.unwrap_or(trace);
         ensure!(
@@ -260,6 +266,8 @@ impl Discovery {
 pub(crate) struct Lineage {
     #[serde(skip_serializing_if = "Option::is_none")]
     screening: Option<screen::Report>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scan_workers: Option<usize>,
     #[serde(skip)]
     screen_budget: usize,
     #[serde(skip)]
@@ -448,6 +456,7 @@ impl Lineage {
             },
             explanation: None,
             screening: None,
+            scan_workers: cfg.explain.then(|| cfg.workers()),
             screen_budget: cfg.screen_budget.unwrap_or(127) as usize,
             sampling: cfg
                 .shapley_samples
@@ -690,7 +699,7 @@ impl Lineage {
     }
     pub(super) fn joint(
         &mut self,
-        db: &mut Connection,
+        workers: &mut [&mut Connection],
         q: &Query,
         rows: &[Source],
         base: &Pair,
@@ -698,27 +707,45 @@ impl Lineage {
         if self.cells.is_empty() {
             return Ok(());
         }
-        let mut run = |mask: u32| {
-            let choices = (0..rows.len())
-                .map(|i| usize::from(mask & (1 << i) == 0))
-                .collect::<Vec<_>>();
-            trial(db, q, rows, &choices, false)
+        let focus = self.requested.clone();
+        let batch = if workers.len() == 1 {
+            1
+        } else {
+            workers.len() * 8
         };
-        for mask in self.masks().into_iter().filter(|m| m.count_ones() > 1) {
-            let result = run(mask)?;
-            self.record(
-                mask,
-                base.each_ref(),
-                result.as_ref().map(|(_, p)| p.each_ref()),
-            );
+        let mut run = |masks: &[u32]| {
+            super::parallel::ordered(workers, masks, |db, &mask| {
+                let choices = (0..rows.len())
+                    .map(|i| usize::from(mask & (1 << i) == 0))
+                    .collect::<Vec<_>>();
+                Ok(trial(db, q, rows, &choices, false)?.map(|(_, mut pair)| {
+                    // Retain only the selected result key between workers and the reducer.
+                    if let Some(id) = &focus {
+                        for t in &mut pair {
+                            t.rows.retain(|k, _| k == id);
+                        }
+                    }
+                    pair
+                }))
+            })
+        };
+        let masks = self
+            .masks()
+            .into_iter()
+            .filter(|m| m.count_ones() > 1)
+            .collect::<Vec<_>>();
+        for group in masks.chunks(batch) {
+            for (&mask, result) in group.iter().zip(run(group)?) {
+                self.record(mask, base.each_ref(), result.as_ref().map(|p| p.each_ref()));
+            }
         }
         if let Some(mask) = self.replay_mask() {
-            let (_, pair) =
-                run(mask)?.context("Açıklama yeniden sınandığında kısıt ihlali oluştu")?;
+            let pair = run(&[mask])?
+                .remove(0)
+                .context("Açıklama yeniden sınandığında kısıt ihlali oluştu")?;
             self.verify_explanation(pair.each_ref())?;
         }
-        self.sample(|mask| Ok(run(mask)?.map(|(_, p)| p)))?;
-        Ok(())
+        self.sample(run)
     }
     pub(crate) fn compare_effects(&mut self) {
         self.explanation = causal::finish_all(std::mem::take(&mut self.studies));
@@ -737,6 +764,9 @@ impl Lineage {
         self.changed_origins.len() + self.changed_effects.len()
     }
     pub(super) fn counts(&self, out: &mut Json) {
+        if let Some(n) = self.scan_workers {
+            out["scan_workers"] = json!(n);
+        }
         if let Some(r) = &self.screening {
             out["screening"] = json!(r);
         }

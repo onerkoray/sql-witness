@@ -1,5 +1,37 @@
 # SQL Witness · Bir veya daha fazla hücredeki farkı açıklama
 
+## Paralel kaynak taraması ve etki grafiği · 0.15.0-dev.1
+
+`audit` ve `postgres` komutlarında `--explain --scan-workers 4` ile dört işçi kullanabilirsin. Varsayılan tek işçidir. Bir ile dört arasında seçim yap. `--candidate-pool` ile en çok 262.144 aday arasından seçim yapılabilir. Daraltma sonrasında en fazla 16 kayıt için açıklama aranır. Seçilenlerin dışındaki bir çözüm daha küçük olabilir.
+
+- Aynı grubun iki yarısı eşzamanlı denenebilir. Sonraki grup, iki sonuç da alındıktan sonra seçilir. Alt küme deneyleri ve örneklemede gereken yeni sorgular küçük gruplara bölünür. Sonuçlar her zaman seri sırada birleştirilir. Bu nedenle en küçük kümelerin sırası ve aynı tohumla üretilen Shapley tahminleri korunur.
+- SQLite her işçiye başlangıç anlık görüntüsünün özel bir kopyasını verir. Kopya başına 128 MiB sınırına ek olarak adaylar ve sorgu sonuçları bellek kullanır. İşçi sayısını makinenin kapasitesine göre seç. Tek sütunlu anahtarlarda grup eleme işlemi başına en çok 256 anahtar bağlanır. Bileşik anahtarlarda her kayıt kendi anahtar bileşenleriyle sınanır.
+- PostgreSQL her işçi için ayrı TLS bağlantısı ve salt okunur REPEATABLE READ işlemi kullanır. İlk bağlantının `pg_export_snapshot()` ile oluşturduğu görüntü diğerlerine aktarılır. Aynı veritabanı sunucusuna ulaşmak ve görüntüyü paylaşabilmek gerekir. Paylaşım veya başlangıç doğrulaması başarısız olursa analiz hata verir. Bağlantı bütçen kısıtlıysa tek işçi kullan.
+- [Pencere örneğinde](SQL-Witness-Graph.html#lin-map) 102 iki sorguyu, 104 yalnız yeni sorguyu etkiler. Grafikte bir kayda tıklayarak veya klavyeden seçerek iki tarafta oluşan değişimi incele. Kesikli çizgi, kaynak kaydının yalnızca başka kayıtlarla birlikte etkili olduğunun gözlendiğini belirtir. Çizgi bulunmaması, bu kaydın hiçbir koşulda etkili olmayacağını kanıtlamaz.
+- [Ortak açıklamada](SQL-Witness-Graph-Joint.html#lin-map) **Çözüm kümesi** seçeneği tüm küme çıkarıldığında ne olduğunu gösterir. Tek bir kaydı seçtiğinde kartlar o kaydın tek başına etkisine döner. Birlikte açıklanan sütunlar arasında geçiş yapabilirsin. Rapor ağ bağlantısı gerektirmez. Gerçek kayıtlarda anahtarları ve değerleri gizli tutmak için `--show-keys` kullanma.
+
+### Yerel ölçüm
+
+[100.000 adaylı SQLite raporunda](SQL-Witness-Parallel.html#lin-map) 127 grup deneyiyle 10 kayıt seçildi. 175 alt küme ve 256 örnek sıralama ile 20000, 50001 ve 99997 numaralı kayıtlar bulundu. Üç kaydı birlikte çıkarmak farkı sıfırladı. Kaynak dosyanın SHA-256 özeti aynı kaldı. Bir ve dört işçiyle işçi sayısı alanı dışında tüm JSON sonuçları eşleşti.
+
+| Aday | Kip başına koşu | Tek işçi | Dört işçi |
+|---|---:|---:|---:|
+| 100.000 | 3 | 11,35 sn | 5,82 sn |
+| 262.144 | 1 | 20,58 sn | 12,77 sn |
+
+Süreler programın başlatılması ve JSON çıktısının okunması dahil yerel sentetik testlerin medyanlarıdır. Üst sınır deneyi tek ölçümdür. PostgreSQL 16–19 için 8.192 adayda iki kipin veri kökeni çıktıları karşılaştırıldı. [Ham sonuçlar](parallel-validation.json) üretim ortamı kapasitesini göstermez.
+
+Kaynak deposunda Python 3.10+, Rust, Node.js ve Chrome ile çalıştır. Windows GNU derlemesinde program yolu olarak `target/windows/release/sql-witness.exe` kullan.
+
+~~~sh
+cargo build --release --locked
+python -B scripts/parallel_test.py target/release/sql-witness --size 100000 --repeats 3 --html large.html
+python -B scripts/parallel_test.py target/release/sql-witness --size 262144
+python -B scripts/graph_samples.py target/release/sql-witness
+npm ci --ignore-scripts
+node scripts/graph-test.mjs
+~~~
+
 ## Binlerce kayıtta aday seçimi ve Shapley tahmini · 0.14.0
 
 [Raporu indirip tarayıcıda aç](SQL-Witness-Screen.html#lineage) · [SQLite ve PostgreSQL sonuçları](screen-validation.json) · [Test kodu](scripts/screen_test.py)
@@ -18,7 +50,7 @@ PostgreSQL için örnek tabloyu boş bir deneme veritabanında kur. [Bağlantı 
 
 ### Arama neyi kanıtlar?
 
-1. `--candidate-pool` 1 ile 65.536 arasında bir üst sınırdır. En az `--trace-rows` kadar olmalıdır. Verilmediğinde doğrudan eski kayıt seçimi kullanılır. Havuz, keşfedilen anahtarlardan oluşturulur. Daha büyük tablolarda havuzun dışına düşen kayıtlar sınanmaz.
+1. `--candidate-pool` 1 ile 262.144 arasında bir üst sınırdır. En az `--trace-rows` kadar olmalıdır. Verilmediğinde doğrudan eski kayıt seçimi kullanılır. Havuz, keşfedilen anahtarlardan oluşturulur. Daha büyük tablolarda havuzun dışına düşen kayıtlar sınanmaz.
 2. `--screen-budget` en çok kaç grup deneyi yapılacağını belirler. Varsayılan 127, aralık 3–4.095. Algoritma aday grubunu ikiye böler. Her yarının sorgular arasındaki farkı nasıl değiştirdiğine hem tek başına hem de kardeş grup çıkarılmışken bakar. Önce daha çok hedefi, ardından tamsayı farkını daha fazla etkileyen grupları inceler. Aynı anda birbirini dengeleyen etkiler, kısıt ihlalleri veya düşük bütçe yanıltıcı olabilir.
 3. `lineage.screening` havuz büyüklüğünü, kullanılan grup deneylerini, geçersiz denemeleri ve seçilen kayıt sayısını verir. Kalan en fazla 16 kayıt için küçük kümelerden başlayan açıklama araması yapılır. Örnekte on adayın tüm tekli, ikili ve üçlü kümeleri 175 denemede taranır. **Minimum yalnız seçilen adaylar içinde geçerlidir.** Tarama bütün veri tabanı için en küçük çözümü garanti etmez.
 4. `--shapley-samples` eksik taramada 30–100.000 rastgele sıralama kullanır. `--shapley-seed` varsayılanı 42'dir. Aynı sürüm, aday sırası, veri ve başlangıç değeriyle tekrarlanabilir. Tüm kümeler zaten geçerli ve eksiksiz tarandıysa kesin hesap önceliklidir.

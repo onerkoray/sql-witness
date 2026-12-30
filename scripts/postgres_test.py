@@ -162,7 +162,17 @@ def exercise(exe, bindir, openssl, folder, docker):
         admin_query(example("causes.sql")+" GRANT SELECT ON sales TO witness_reader;")
         causal = causal_test.exercise(run,folder,True,args.example_report,ROOT/"examples")
         admin_query(example("screen.sql")+" GRANT SELECT ON public.ledger TO witness_reader;")
-        screening = screen_test.exercise(run,folder/"screen.html")
+        serial = {}
+        def remember(a, b, *flags):
+            result = run(a, b, *flags)
+            serial.update(result["lineage"])
+            return result
+
+        screening = screen_test.exercise(remember,folder/"screen.html")
+        parallel = run(example("screen-before.sql"),example("screen-after.sql"),
+                       *screen_test.FLAGS, "--scan-workers","4")["lineage"]
+        assert serial.pop("scan_workers") == 1 and parallel.pop("scan_workers") == 4
+        assert parallel == serial, "Parallel snapshot produced different lineage"
         if args.example_report:
             wide = folder/"screen-wide.html"
             screen_test.exercise(run, wide, 16)
@@ -379,7 +389,7 @@ def exercise(exe, bindir, openssl, folder, docker):
                 "recursive_cte": True, "grouped_window": True, "recursive_cycle": True,
                 "partition_filter": True,
                 "record_effects": effects_summary["affected_cells"], "correlated": True, "set_operations":True,
-                "causal": causal, "screening": screening,
+                "causal": causal, "screening": screening, "parallel_snapshot_equal": True,
                 "stage_rows": 10005, "multistage": True, "focus_only": True, "record_exclusion": True, "focus_rows": 100003, "window_union": True, "expression_paths": True, "column_lineage": True, "empty_type_check": True, "partial_output_rejected": True}
     finally:
         if container:

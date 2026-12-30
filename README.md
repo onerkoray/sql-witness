@@ -1,4 +1,6 @@
-# SQL Witness · 0.14.0
+# SQL Witness · 0.15.0-dev.1
+
+Bu dalda [paralel kaynak taraması](NEDENSELLIK.md) ve sorgular arası etkileşimli grafik var. [Pencere örneğini](SQL-Witness-Graph.html#lin-map), [iki hücreli raporu](SQL-Witness-Graph-Joint.html#lin-map) veya [100.000 adaylı analizi](SQL-Witness-Parallel.html#lin-map) indirip tarayıcıda aç. [Yerel sonuçlar](parallel-validation.json) tek ve dört işçinin karşılaştırmasını içerir. Yeni seçenekler için bu dalı derle. Canlı site ve kararlı indirme bağlantıları 0.14.0 sürümünde.
 
 0.14.0 ile [birden fazla hücreyi birlikte açıklayabilir](NEDENSELLIK.md), binlerce kayıt arasından aday seçebilir ve Shapley katkılarını güven aralıklarıyla inceleyebilirsin. [8.192 kayıtlı canlı örneği dene](https://sqlwitness.korayoner.dev/#causal-lab) veya [çevrimdışı raporu](SQL-Witness-Screen.html#lineage) aç. [Arama sonuçları](screen-validation.json) ve [örnekleme denetimi](shapley-validation.json) yerel sentetik verilere dayanır.
 
