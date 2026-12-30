@@ -1,0 +1,43 @@
+{
+  "engine": "sql-witness 0.13.0",
+  "platform": "Windows AMD64",
+  "oracle": {
+    "seed": 9715,
+    "groups": 2000,
+    "input_rows": [
+      17842,
+      17998
+    ]
+  },
+  "probe": {
+    "threshold_cases": 28,
+    "trigger_rejected": true
+  },
+  "workload": {
+    "rows_per_side": 100000,
+    "wall_ms": [
+      93.2,
+      74.9,
+      86.8,
+      73.6,
+      78.1
+    ],
+    "median_ms": 78.1
+  },
+  "wal": {
+    "uncommitted_update_excluded": true,
+    "overflow_skipped": true
+  },
+  "large": {
+    "rows_per_side": 1000000,
+    "changed_id": 1000000,
+    "wall_ms": 705.9,
+    "partial_comparison_rejected": true
+  },
+  "atlas": [
+    0,
+    1553,
+    404
+  ],
+  "postgres_export": "postgres (PostgreSQL) 19.0"
+}

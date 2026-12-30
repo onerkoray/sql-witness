@@ -1,0 +1,82 @@
+{
+  "engine": "sql-witness 0.13.0",
+  "database": "PostgreSQL 19.0",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "logical_cpus": 16,
+  "rows": 100000,
+  "scope": "local_synthetic",
+  "concurrency": 2,
+  "warmups_per_case": 1,
+  "verified_runs": 20,
+  "workloads": [
+    {
+      "name": "recursive",
+      "focus": 1,
+      "candidates": 10,
+      "serial_ms": [
+        104.78,
+        110.14,
+        107.8,
+        111.14,
+        136.62
+      ],
+      "serial_median_ms": 110.14,
+      "parallel_ms": [
+        121.08,
+        111.77,
+        105.11,
+        101.19
+      ],
+      "parallel_median_ms": 108.44,
+      "parallel_max_ms": 121.08,
+      "throughput_per_second": 17.92,
+      "control": {
+        "engine": "sql-witness 0.10.0",
+        "serial_ms": [
+          110.81,
+          122.35,
+          100.87,
+          110.76,
+          114.01
+        ],
+        "median_ms": 110.81,
+        "speedup": 1.01
+      }
+    },
+    {
+      "name": "grouped_window",
+      "focus": 24999,
+      "candidates": 8,
+      "serial_ms": [
+        379.55,
+        504.17,
+        389.65,
+        384.15,
+        395.49
+      ],
+      "serial_median_ms": 389.65,
+      "parallel_ms": [
+        413.55,
+        413.98,
+        416.49,
+        426.45
+      ],
+      "parallel_median_ms": 415.24,
+      "parallel_max_ms": 426.45,
+      "throughput_per_second": 4.75,
+      "control": {
+        "engine": "sql-witness 0.10.0",
+        "serial_ms": [
+          1221.48,
+          1222.01,
+          1329.66,
+          1283.33,
+          1277.75
+        ],
+        "median_ms": 1277.75,
+        "speedup": 3.28
+      }
+    }
+  ],
+  "source_unchanged": true
+}

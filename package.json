@@ -1,0 +1,15 @@
+{
+  "name": "sql-witness-site",
+  "private": true,
+  "version": "0.13.0",
+  "scripts": {
+    "build": "node scripts/build-site.mjs",
+    "test": "node scripts/site-test.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "wawoff2": "2.0.1",
+    "playwright-core": "1.56.1",
+    "sql.js": "1.13.0"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "minimum_size": 2,
+  "solutions": 4,
+  "subsets": 15,
+  "permutations": 24,
+  "gap_share_sum": "-30",
+  "replayed": true,
+  "budget_checked": true,
+  "redaction": true,
+  "deep_cases": [
+    {
+      "records": 8,
+      "minimum_size": 4,
+      "solutions": 70,
+      "subsets": 255
+    },
+    {
+      "records": 10,
+      "minimum_size": 5,
+      "solutions": 252,
+      "subsets": 1023
+    }
+  ],
+  "engine": "sql-witness 0.13.0",
+  "source_unchanged": true
+}

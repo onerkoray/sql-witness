@@ -1,0 +1,82 @@
+{
+  "engine": "sql-witness 0.13.0",
+  "database": "SQLite",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "logical_cpus": 16,
+  "rows": 100000,
+  "scope": "local_synthetic",
+  "concurrency": 2,
+  "warmups_per_case": 1,
+  "verified_runs": 20,
+  "workloads": [
+    {
+      "name": "recursive",
+      "focus": 1,
+      "candidates": 10,
+      "serial_ms": [
+        44.68,
+        42.89,
+        43.02,
+        40.5,
+        42.65
+      ],
+      "serial_median_ms": 42.89,
+      "parallel_ms": [
+        46.22,
+        46.57,
+        45.86,
+        46.12
+      ],
+      "parallel_median_ms": 46.17,
+      "parallel_max_ms": 46.57,
+      "throughput_per_second": 42.76,
+      "control": {
+        "engine": "sql-witness 0.10.0",
+        "serial_ms": [
+          43.75,
+          42.28,
+          43.95,
+          45.46,
+          42.98
+        ],
+        "median_ms": 43.75,
+        "speedup": 1.02
+      }
+    },
+    {
+      "name": "grouped_window",
+      "focus": 24999,
+      "candidates": 8,
+      "serial_ms": [
+        249.19,
+        245.9,
+        234.38,
+        241.28,
+        245.45
+      ],
+      "serial_median_ms": 245.45,
+      "parallel_ms": [
+        247.11,
+        247.53,
+        255.53,
+        254.53
+      ],
+      "parallel_median_ms": 251.03,
+      "parallel_max_ms": 255.53,
+      "throughput_per_second": 7.94,
+      "control": {
+        "engine": "sql-witness 0.10.0",
+        "serial_ms": [
+          920.11,
+          928.53,
+          881.4,
+          879.84,
+          894.01
+        ],
+        "median_ms": 894.01,
+        "speedup": 3.64
+      }
+    }
+  ],
+  "source_unchanged": true
+}

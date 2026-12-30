@@ -1,0 +1,14 @@
+{
+  "record_trials": 4,
+  "affected_cells": 34,
+  "membership": true,
+  "correlated": true,
+  "redaction": true,
+  "missing_target": true,
+  "update_cells_by_query": [
+    10000,
+    3
+  ],
+  "engine": "sql-witness 0.13.0",
+  "source_unchanged": true
+}

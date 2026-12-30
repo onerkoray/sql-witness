@@ -1,0 +1,73 @@
+{
+  "engine": "sql-witness 0.13.0",
+  "database": "SQLite",
+  "scope": "local_synthetic",
+  "rows": 2000000,
+  "groups": 500000,
+  "partitions": 256,
+  "focus": [
+    144,
+    250000
+  ],
+  "verified_runs": 32,
+  "source_unchanged": true,
+  "candidates": 12,
+  "primary_only": {
+    "ms": [
+      2018.17,
+      2271.06,
+      1931.14
+    ],
+    "median_ms": 2018.17
+  },
+  "indexed": {
+    "ms": [
+      193.49,
+      197.34,
+      184.74
+    ],
+    "median_ms": 193.49
+  },
+  "parallel": [
+    {
+      "workers": 4,
+      "ms": [
+        262.56,
+        250.56,
+        263.3,
+        252.34,
+        249.05,
+        261.73,
+        250.3,
+        256.0
+      ],
+      "median_ms": 254.17,
+      "max_ms": 263.3,
+      "requests_per_second": 15.18
+    },
+    {
+      "workers": 8,
+      "ms": [
+        392.23,
+        403.58,
+        393.1,
+        411.22,
+        383.13,
+        404.12,
+        419.69,
+        408.56,
+        437.8,
+        460.04,
+        438.72,
+        444.7,
+        428.63,
+        456.69,
+        410.1,
+        447.34
+      ],
+      "median_ms": 415.46,
+      "max_ms": 460.04,
+      "requests_per_second": 18.14
+    }
+  ]
+}

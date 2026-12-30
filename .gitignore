@@ -1,0 +1,11 @@
+/target/
+__pycache__/
+*.sqlite*
+*.db
+*.db-*
+node_modules/
+/web/downloads/
+/oss-preview/
+*.zip
+.vercel
+.env*

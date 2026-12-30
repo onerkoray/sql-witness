@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>SQL Witness · Sorgu karşılaştırması</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:#142238;font:16px/1.52 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1050px;margin:auto;padding:30px 32px 54px}
+nav,header,.tools{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}nav{border-bottom:1px solid #cbd5dd;padding-bottom:18px}nav b{font-size:19px;letter-spacing:-.5px}nav b:before{content:"";display:inline-block;width:10px;height:18px;background:#007762;border-right:4px solid #f3f5f6;box-shadow:7px 0 #12283d;margin:0 18px -2px 0}
+header{margin:30px 0 20px}h1,h2,p{margin:0}h1{font-size:clamp(29px,4vw,41px);line-height:1.14;letter-spacing:-1.5px}h2{font-size:23px;letter-spacing:-.65px;margin:30px 0 14px}header p,footer,small{color:#526579;font-size:14px}
+.grid,.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.grid div,.plans div,details{background:white;border:1px solid #d9e0e6;border-radius:12px;padding:18px 21px;overflow-wrap:anywhere}.grid strong{display:block;font-size:34px;letter-spacing:-1px;line-height:1.24;margin-top:5px}.metrics div:first-child strong{color:#b74814}.metrics div:last-child strong{color:#007762}
+.panel{background:#102c40;color:#fff;padding:24px 26px;border-radius:15px;margin-top:18px}.panel .grid{margin:20px 0}.panel .grid div{background:#193b50;border-color:#365366;font-size:14px}.panel .grid strong{font-size:29px}.panel h2{margin:7px 0}.panel p,.panel small{color:#d5e4ec}.panel small{display:block;margin-top:8px}.eyebrow{font-size:13px;letter-spacing:1.2px;color:#8cead1;overflow-wrap:anywhere}.panel b,.panel strong{color:#90f2d4}
+button,input,select{background:white;color:#142238;border:1px solid #bac8d3;padding:9px 12px;border-radius:8px;font:inherit;font-size:14px;max-width:100%}button,select,summary{cursor:pointer}button:hover{background:#def6ee}.tools{justify-content:start;margin-bottom:14px}.tools output{margin-left:auto;font-size:14px}details{margin-bottom:10px}summary b{color:#647488}summary span{float:right;color:#995016;font-weight:600}details p{margin:13px 0;color:#425268;font-size:14px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}td,th{padding:10px;border-top:1px solid #e1e7eb}th{font-size:13px;color:#50657a;background:#f6f8fa}td:first-child,th:first-child{text-align:left}td:last-child{color:#a64019;font-weight:700}.plans{grid-template-columns:repeat(2,minmax(0,1fr))}pre{white-space:pre-wrap;margin-bottom:0;color:#13665d}footer{margin-top:30px}
+@media(max-width:690px){main{padding:20px 14px}.grid,.plans{grid-template-columns:1fr;gap:8px}.metrics div{display:flex;align-items:center;justify-content:space-between}.grid div,details,.panel{padding:14px}.metrics strong{font-size:25px;margin:0}summary span{display:block;float:none}.tools output{margin:0}code{overflow-wrap:anywhere}.tools label{width:100%}td,th{padding:8px 4px;font-size:13px;white-space:normal;overflow-wrap:anywhere}th{font-size:12px}.grid div,.plans div{min-width:0}summary span{float:none}}
+@media print{button,.tools{display:none}body{background:white}main{padding:0}.panel,.panel *{background:white!important;color:#142238!important}details,.panel{break-inside:avoid}}
+</style>
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+ const items=[...document.querySelectorAll("details")],kind=document.querySelector("#kind"),search=document.querySelector("#search");
+ if(kind){const apply=()=>{let n=0;const q=search.value.trim().toLocaleLowerCase("tr");
+ for(const item of items){item.hidden=!!((kind.value&&kind.value!==item.dataset.kind)||(q&&!item.textContent.toLocaleLowerCase("tr").includes(q)));if(!item.hidden)n++}
+ document.querySelector("#count").textContent=n+" / "+items.length+" grup"};
+ kind.onchange=search.oninput=apply;apply()}
+ document.querySelector("button").onclick=()=>{const closed=items.filter(x=>!x.hidden&&!x.open);closed.forEach(x=>x.open=true);window.addEventListener("afterprint",()=>closed.forEach(x=>x.open=false),{once:true});window.print()}
+})
+</script></head><body><main><nav><b>SQL Witness</b><button>Yazdır / PDF</button></nav>
+<header><h1>SQL incelemesi</h1><p>Anahtar · id</p></header>
+    <div class="grid metrics"><div>Eklenen / silinen<strong>4 / 2</strong></div><div>Değişen satır<strong>0</strong></div><div>Eşleşen satır<strong>0</strong></div></div>
+    <section class="panel"><h2>İlk sonuçlar zaten farklı</h2><p>4 olası düzen · 0 geçerli deneme · 0 reddedildi</p><small>Kaynakların bir bölümü seçildi. Bu inceleme genel SQL eşdeğerliğini kanıtlamaz.</small></section><section id="lineage" aria-labelledby="lin-title">
+<style>
+#lineage{border:1px solid #cbd8dd;border-radius:16px;padding:21px;background:white;margin:24px 0;overflow-wrap:anywhere}
+#lineage h2{margin:0 0 8px}#lineage h3{font-size:14px;margin:0}
+#lineage p{color:#45606b;font-size:14px;margin:6px 0 12px}
+#lineage label{font-size:13px;font-weight:600;min-width:0}
+#lineage select{display:block;width:100%;margin-top:5px}
+.lin-controls,.lin-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:15px}
+.lin-side{background:#f3f6f8;border-radius:12px;padding:15px;min-width:0;--tone:#126b60}
+.lin-side:last-child{--tone:#3948a1}
+.lin-node{background:var(--tone);color:white;padding:14px;border-radius:9px}
+.lin-node b,.lin-node strong{display:block}.lin-node strong{font-size:25px;font-variant-numeric:tabular-nums}
+#lineage .lin-node small{color:#f4f7ff}
+.lin-origin{padding:10px;font-size:13px;background:white;margin-top:10px;border-radius:7px}
+.lin-origin span{display:block;font-family:monospace}.lin-path{color:var(--tone);font-weight:600;padding-top:4px}.lin-ctrl,.lin-window{border-left:3px solid #ddaa52}
+.lin-origin span{line-height:1.5}.lin-origin span+span{margin-top:5px}
+.lin-window{color:#65440d;background:#fffaf0}
+.lin-window span{padding-top:3px}
+.lin-candidates{background:white;margin-top:10px;border-radius:8px;padding:12px;font-size:13px}
+.lin-candidates small{display:block;margin-top:5px;color:#476170}
+.lin-candidates button{display:inline-block;max-width:100%;font:600 12px/1.5 monospace;background:#fff;color:var(--tone);border:1px solid #c6d4dc;border-radius:6px;padding:6px 8px;margin:8px 5px 0 0;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+.lin-candidates button[aria-pressed=true],.lin-candidates button:hover{background:var(--tone);color:white}
+.lin-candidates button:focus-visible{outline:3px solid #d68410;outline-offset:2px}
+.lin-branch{list-style:none;margin:0 0 10px 12px;padding:0 0 0 15px;border-left:2px solid #b1c5d2}
+.lin-branch li{position:relative;padding:10px 12px;background:white;margin-top:9px;font-size:13px;border-radius:8px;border:1px solid #d5e0e4;break-inside:avoid}
+.lin-branch li:before{content:"";position:absolute;left:-17px;width:16px;top:20px;border-top:2px solid #b1c5d2}
+.lin-branch b{display:block;color:var(--tone)}.lin-branch em{font-style:normal;display:block;margin-top:5px}
+.lin-branch i{font-size:12px;font-style:normal;color:#825418}
+@media(max-width:690px){#lineage{padding:13px}.lin-controls,.lin-panels{grid-template-columns:1fr}.lin-side{padding:12px}}
+@media print{.lin-side,.lin-node{background:white;color:black;border:1px solid #ccc}#lineage .lin-node small{color:black}}
+#lin-impact{margin:16px 0;padding:14px;background:#f0f5f8;border-radius:10px}
+#lin-impact h3{font-size:16px;margin:0 0 10px}
+#lin-impact select{max-width:100%;padding:8px;color:#173048;background:white;border:1px solid #bbccdb;border-radius:6px}
+#lin-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+#lin-results article{min-width:0;background:white;border-radius:8px;padding:11px}
+#lin-results h4{margin:0 0 8px;color:#116b61}#lin-results article+article h4{color:#3945a0}
+.lin-impact-row{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;padding:7px 0;border-top:1px solid #e1e7ee;font:13px/1.5 monospace;overflow-wrap:anywhere}
+.lin-impact-row strong{color:#245d50}
+#lin-results button{margin-top:8px;background:white;border:1px solid #b3c4d3;padding:7px;border-radius:6px;cursor:pointer}
+@media(max-width:690px){#lin-results{grid-template-columns:1fr}}
+#causes{border:1px solid #b9d6ce;border-radius:12px;background:#f6fbf9;padding:16px;margin:16px 0;color:#13342f}
+#causes h3{font-size:18px;line-height:1.4}
+#causes select{min-width:0;max-width:100%;background:white;border:1px solid #aac6bc;padding:8px;border-radius:6px}
+#causal-replay{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+#causal-replay article{padding:12px;color:#126b60;background:white;border-radius:8px;border-left:3px solid currentColor}
+#causal-replay article+article{color:#3948a1}
+#causal-replay strong{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+#causal-replay small{color:inherit}
+.causal-record{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:11px 0;border-top:1px solid #c9ded7;font-size:13px}
+.causal-record b{display:block;font:600 14px/1.6 monospace}
+.causal-record span{display:block;color:#48655c}
+.causal-record details{grid-column:1/-1;background:#fff;border-radius:6px;padding:6px 10px}
+.causal-record summary{cursor:pointer;color:#125e55}
+#causes .causal-status{color:#17584b;font-weight:600}
+@media(max-width:650px){#causes{padding:11px}.causal-record{grid-template-columns:1fr 1fr}#causal-replay article{padding:8px}#causal-replay strong{font-size:16px}}
+</style>
+<h2 id="lin-title">Veri kökeni</h2>
+<p id="lin-scope"></p>
+<div class="lin-controls">
+<label>Sonuç hücresi<select id="lin-cell"></select></label>
+<label id="lin-filter">Kaynak kaydı<select id="lin-source"></select></label>
+</div>
+<p id="lin-change" role="status"></p>
+<section id="causes" hidden>
+<h3 id="causal-title"></h3>
+<p id="causal-status" class="causal-status"></p>
+<label id="causal-picker">En küçük kümeler<select id="causal-solution"></select></label>
+<div id="causal-replay" aria-live="polite"></div>
+<p id="causal-note"></p>
+<div id="causal-records"></div>
+<p id="causal-method"></p>
+</section>
+<section id="lin-impact" hidden>
+<h3>Tüm sonuçlarda kayıt etkisi</h3>
+<label>Tek kayıt deneyi <select id="lin-trial"></select></label>
+<div id="lin-results" aria-live="polite"></div>
+</section>
+<div id="lin-panels" class="lin-panels" aria-live="polite"></div>
+<p id="lin-note"></p>
+<script id="lin-data" type="application/json">{"record_effects":[{"source":0,"action":"delete","valid":true,"changes":[[{"row":1,"key":"[2]","column":"amount","before":{"present":true,"display":"50"},"after":{"present":false}}],[]]},{"source":1,"action":"delete","valid":true,"changes":[[{"row":1,"key":"[2]","column":"amount","before":{"present":true,"display":"50"},"after":{"present":false}}],[{"row":5,"key":"[2]","column":"amount","before":{"present":false},"after":{"present":true,"display":"50"}}]]}],"method":"deletion","changed_origins":[],"changed_paths":["amount"],"changed_effects":[],"queries":[{"origins":{"amount":null,"id":null},"formula":{"outputs":{"amount":[{"input":"entries.amount","steps":["INTERSECT [1]"]},{"input":"holds.amount","steps":["INTERSECT [2]"],"role":"membership"}],"id":[{"input":"entries.id","steps":["INTERSECT [1]"]},{"input":"holds.entry_id","steps":["INTERSECT [2]"],"role":"membership"}]},"controls":[],"partial":false},"reads":{"entries":["amount","id"],"holds":["amount","entry_id"]}},{"origins":{"amount":null,"id":null},"formula":{"outputs":{"amount":[{"input":"entries.amount","steps":["EXCEPT [1]"]},{"input":"holds.amount","steps":["EXCEPT [2]"],"role":"exclusion"}],"id":[{"input":"entries.id","steps":["EXCEPT [1]"]},{"input":"holds.entry_id","steps":["EXCEPT [2]"],"role":"exclusion"}]},"controls":[],"partial":false},"reads":{"entries":["amount","id"],"holds":["amount","entry_id"]}}],"cells":[{"key":"[2]","column":"amount","baseline":[{"present":true,"display":"50"},{"present":false}],"effects":[[{"sources":[0],"result":{"present":false}},{"sources":[1],"result":{"present":false}}],[{"sources":[1],"result":{"present":true,"display":"50"}}]]}],"truncated":false,"sampled":true,"prioritized":2,"candidate_truncated":false,"discovery":[{"selects":2,"unions":0,"intersects":1,"excepts":0,"subqueries":0,"windows":0,"recursive_ctes":0,"grouped_windows":0,"matched":2,"sources":[0,1]},{"selects":2,"unions":0,"intersects":0,"excepts":1,"subqueries":0,"windows":0,"recursive_ctes":0,"grouped_windows":0,"matched":2,"sources":[0,1]}],"focused":true,"focus_only":false,"depth":1,"tested":2,"rejected":0,"sources":[{"columns":["id"],"display_id":"[2]","id":[2],"table":"entries"},{"columns":["id"],"display_id":"[81]","id":[81],"table":"holds"}]}</script>
+<script>
+(()=>{
+ const get=id=>document.getElementById(id), info=JSON.parse(get('lin-data').textContent);
+ const target=get('lin-cell'), source=get('lin-source'), panels=get('lin-panels');
+ const exclusion=info.method==='exclusion';
+ const measured=exclusion||info.method==='deletion';
+ function node(parent,tag,content,cls){
+   const n=document.createElement(tag);
+   if(content!==undefined)n.textContent=content;
+   if(cls)n.className=cls;
+   parent.append(n);return n;
+ }
+ const describe=i=>{
+   const r=info.sources[i];
+   return r.table+' · '+(r.display_id??('Kayıt '+(i+1)));
+ };
+ const show=v=>v.present?(v.display??'Değer gizli'):'Hücre yok';
+ const signed=v=>v==null?'—':Number(v)>0?'+'+v:v;
+ const names=ids=>ids.map(describe).join(' + ');
+ function explain(){
+   const e=info.explanation;
+   if(!e)return;
+   get('causes').hidden=false;
+   const goal=e.goal==='equalize'?'Farkı kapatan':'Farkı ortaya çıkaran';
+   const statuses={budget_exhausted:'Arama bütçesi doldu. En küçük küme bilinmiyor.',no_sources:'Sınanabilir kayıt bulunamadı.',no_solution:'Seçilen kayıtlarla geçerli bir çözüm bulunamadı.'};
+   get('causal-title').textContent=e.minimum_size?goal+' en küçük küme · '+e.minimum_size+' kayıt':statuses[e.status];
+   get('causal-status').textContent=e.examined+' / '+e.space+' alt küme incelendi · '+e.rejected+' geçersiz'+
+       (e.minimum_size?' · '+(e.ties_complete?'':'En az ')+e.minimum_count+' çözüm':'')+
+       (e.replayed?' · İlk çözüm yeniden doğrulandı':'');
+   const picker=get('causal-solution');
+   picker.replaceChildren();
+   e.solutions.forEach((s,i)=>picker.add(new Option(names(s.sources),i)));
+   get('causal-picker').hidden=!picker.length;
+   function replay(){
+     const sol=e.solutions[picker.value],root=get('causal-replay');
+     root.replaceChildren();
+     if(!sol)return;
+     sol.result.forEach((v,i)=>{
+       const card=node(root,'article');
+       node(card,'small',i?'Yeni sorgu':'İlk sorgu');
+       node(card,'strong',show(info.cells[0].baseline[i])+' → '+show(v));
+       if(sol.delta?.[i]!=null)node(card,'small','Değişim '+signed(sol.delta[i]));
+     });
+   }
+   picker.onchange=replay;replay();
+   get('causal-note').textContent='Yalnız seçilen kaynak kayıtları incelendi.'+
+     (e.ties_truncated?' İlk 100 çözüm gösteriliyor.':'')+
+     (e.baseline_gap!==undefined?' Başlangıç farkı '+signed(e.baseline_gap)+' (yeni − ilk).':'')+
+     (e.residual_gap!==undefined?' Seçilenlerin tamamı çıkarılınca kalan fark '+signed(e.residual_gap)+'.':'');
+   const root=get('causal-records');
+   root.replaceChildren();
+   for(const r of e.records){
+     if(source.value!==''&&Number(source.value)!==r.source)continue;
+     const row=node(root,'div',undefined,'causal-record');
+     const field=(label,v)=>{const box=node(row,'div');node(box,'span',label);node(box,'b',v)};
+     field('Kaynak',describe(r.source));
+     field('Tek başına Δ · ilk / yeni',!r.direct?'Geçersiz':r.direct.delta?.map(signed).join(' / ')??'Gizli');
+     field('Sorumluluk',r.responsibility??'Belirsiz');
+     field('Fark payı',signed(r.gap_share));
+     if(r.contingency||r.shapley){
+       const more=node(row,'details');
+       node(more,'summary','Hesabı incele');
+       if(r.contingency)node(more,'p',r.contingency.length?'Bu kaydın belirleyici olması için önce çıkarılanlar · '+names(r.contingency):'Bu kayıt tek başına belirleyici.');
+       if(r.shapley)node(more,'p','Shapley katkıları · İlk '+r.shapley[0]+' / yeni '+r.shapley[1]);
+     }
+   }
+   const notes={exact_shapley:'Fark payı, tüm sıralamalardaki ortalama katkının iki sorgu arasındaki farkıdır. Kesirler tam değeri gösterir.',incomplete:'Tüm alt kümeler tamamlanmadığı için fark payları hesaplanmadı.',invalid_subsets:'Geçersiz alt kümeler nedeniyle fark payları hesaplanmadı.',non_integer_or_missing:'Bazı sonuçlar eksik veya tamsayı olmadığı için fark payları hesaplanmadı.',redacted:'Tutarları görmek için --show-keys gerekir.'};
+   get('causal-method').textContent='Δ, kayıt çıkarıldığında sonuçtaki değişimdir. Sorumluluk, kaydı belirleyici yapan en küçük geçerli kümenin büyüklüğünün tersidir. '+(notes[e.attribution]??'');
+ }
+ const scope=info.prioritized?info.prioritized+' kayıt odak anahtarından seçildi. ':info.focused&&info.sampled?'Odak eşleşmesi bulunamadı. Genel örneklem kullanıldı. ':'';
+ const coverage=measured?scope+info.sources.length+' kaynak kaydı · En çok '+info.depth+(exclusion?' kayıt sorgudan birlikte dışlandı · ':' kayıt birlikte çıkarıldı · ')+info.tested+' geçerli, '+info.rejected+' geçersiz deneme.':'Sütun bilgisi veritabanından alındı. Kayıt çıkarma deneyi yapılmadı.';
+ get('lin-scope').textContent=(info.focus_only?'Yalnızca odak anahtarı karşılaştırıldı. ':'')+coverage+(info.candidate_truncated?' Kayıt bütçesi doldu. Bazı odak adayları sınanmadı.':info.sampled?' Kaynakların bir bölümü incelendi.':'')+(info.truncated?' Sonuç hücreleri sınırlandırıldı.':'');
+ info.cells.forEach((c,i)=>target.add(new Option((c.key??('Hücre '+(i+1)))+' · '+c.column,i)));
+ if(!info.cells.length){target.add(new Option('Seçili hücre yok',''));target.disabled=true}
+ source.add(new Option('Tüm kayıtlar',''));
+ info.sources.forEach((_,i)=>source.add(new Option(describe(i),i)));
+ get('lin-filter').hidden=!info.sources.length;
+ get('lin-note').textContent=exclusion?'PostgreSQL kayıtları yalnızca sorgu girdisinden dışlandı. Veritabanı değişmedi. Yabancı anahtar ve silme kuralları sınanmadı. Dallar, incelenen en küçük etkili kayıt kümelerini gösterir.':measured?'Dallar seçili hücreyi değiştiren en küçük kayıt kümelerini gösterir. Her küme başlangıçtan ayrı denenir. Bir etki görülmemesi bağımsızlık kanıtı değildir.':'SQL yolları sorgu metninden okunur. Doğrudan sütun bilgisi veritabanından gelir.';
+ const trial=get('lin-trial');
+ function renderTrial(){
+   const log=info.record_effects[trial.value], root=get('lin-results');
+   root.replaceChildren();
+   if(!log)return;
+   if(!log.valid){node(root,'p','Kısıt ihlali nedeniyle deney geçersiz.');return}
+   log.changes.forEach((rows,i)=>{
+     const box=node(root,'article');
+     node(box,'h4',(i?'Yeni sorgu':'İlk sorgu')+' · '+rows.length+' hücre');
+     if(!rows.length)node(box,'span','Değişiklik yok');
+     let pos=0;
+     function more(){
+       for(const change of rows.slice(pos,pos+40)){
+         const line=node(box,'div',undefined,'lin-impact-row');
+         node(line,'span',(change.key??('Satır '+change.row))+' · '+change.column);
+         node(line,'strong',show(change.before)+' → '+show(change.after)+(change.delta!=null?' (Δ '+signed(change.delta)+')':''));
+       }
+       pos+=40;
+       if(pos<rows.length){
+         const next=node(box,'button','Sonraki hücreler · '+(rows.length-pos));
+         next.type='button';next.onclick=()=>{next.remove();more()};
+       }
+     }
+     more();
+   });
+ }
+ trial.onchange=renderTrial;
+ function listTrials(){
+   if(!info.record_effects)return;
+   const previous=trial.value;
+   trial.replaceChildren();
+   info.record_effects.forEach((e,i)=>{
+     if(source.value!==''&&e.source!==Number(source.value))return;
+     const label=e.action==='update'?e.field+' → '+(e.replacement??'Gizli'):(exclusion?'Dışla':'Çıkar');
+     trial.add(new Option(describe(e.source)+' · '+label,i));
+   });
+   get('lin-impact').hidden=!trial.length;
+   const current=[...trial.options].find(o=>o.value===previous)||
+       [...trial.options].find(o=>info.record_effects[o.value].action==='update');
+   if(current)trial.value=current.value;
+   renderTrial();
+ }
+ if(exclusion&&info.record_effects?.some(e=>e.action==='update')){
+   get('lin-note').textContent='PostgreSQL üzerinde dışlama ve değer değişiklikleri salt okunur sorgularla benzetildi. Veritabanı değişmedi. Yazma kısıtları ve tetikleyiciler sınanmadı.';
+ }
+ function draw(){
+   explain();
+   listTrials();
+   const c=info.cells[target.value];
+   const changes=[];
+   if(info.changed_origins.length)changes.push('Kaynak sütunu değişti · '+info.changed_origins.join(', '));
+   if(c&&info.changed_effects.includes(Number(target.value)))changes.push('Bu hücreyi etkileyen kayıt kümeleri iki sorguda farklı.');
+   if(c&&info.changed_paths.includes(c.column)){
+     const dirs=info.queries.map(q=>{
+       const paths=q.formula&&Object.hasOwn(q.formula.outputs,c.column)?q.formula.outputs[c.column]:[];
+       return [...new Set(paths.filter(p=>p.role==='order').flatMap(p=>p.steps.filter(s=>s.startsWith('ORDER BY '))))].join(', ');
+     });
+     if(dirs[0]&&dirs[1]&&dirs[0]!==dirs[1])changes.push('Pencere sıralaması değişti ('+dirs.join(' → ')+').');
+     else changes.push('Bu sütunun SQL hesaplama yolu değişti.');
+   }
+   get('lin-change').textContent=changes.join(' ');
+   panels.replaceChildren();
+   info.queries.forEach((q,i)=>{
+     const side=node(panels,'article',undefined,'lin-side');
+     const out=node(side,'div',undefined,'lin-node');
+     node(out,'h3',i?'Yeni sorgu':'İlk sorgu');
+     if(c){node(out,'small',c.column);node(out,'strong',show(c.baseline[i]))}
+     const discovery=info.discovery[i];
+     if(discovery&&(discovery.selects>1||discovery.windows)){
+       const box=node(side,'div',undefined,'lin-candidates');
+       const pieces=[discovery.selects+' SELECT'];
+       if(discovery.recursive_ctes)pieces.push(discovery.recursive_ctes+' özyinelemeli CTE');
+       if(discovery.unions)pieces.push(discovery.unions+' UNION');
+       if(discovery.intersects)pieces.push(discovery.intersects+' INTERSECT');
+       if(discovery.excepts)pieces.push(discovery.excepts+' EXCEPT');
+       if(discovery.subqueries)pieces.push(discovery.subqueries+' alt sorgu');
+       if(discovery.grouped_windows)pieces.push('GROUP BY + pencere');
+       if(discovery.partition_filter)pieces.push(discovery.partition_filter==='key'?'Bölüm anahtarı':'Bölüm araması');
+       if(discovery.windows&&!discovery.grouped_windows)pieces.push(discovery.windows+' pencere');
+       node(box,'b','Aday kayıtlar · '+discovery.sources.length);
+       node(box,'small',pieces.join(' · ')+(discovery.matched>discovery.sources.length?' · Bütçe nedeniyle bazı adaylar seçilmedi.':''));
+       for(const k of discovery.sources){
+         const btn=node(box,'button',describe(k));
+         btn.type='button';
+         btn.setAttribute('aria-pressed',String(source.value===String(k)));
+         btn.onclick=()=>{
+           source.value=source.value===String(k)?'':String(k);
+           draw();
+           panels.children[i].querySelectorAll('.lin-candidates button')[discovery.sources.indexOf(k)].focus({preventScroll:true});
+         };
+       }
+     }
+     const origins=node(side,'div',undefined,'lin-origin');
+     const fields=c?[c.column]:Object.keys(q.origins);
+     for(const field of fields){
+       const x=Object.hasOwn(q.origins,field)?q.origins[field]:null;
+       const paths=q.formula&&Object.hasOwn(q.formula.outputs,field)?q.formula.outputs[field]:[];
+       if(x)node(origins,'span',[x.schema,x.table,x.column].join('.')+' → '+field);
+       if(paths.length&&(!x||paths.some(p=>p.steps.length))){
+         node(origins,'b','SQL ifadesi');
+         for(const p of paths.filter(p=>!p.role))node(origins,'span',[p.input==='*'?'Satırlar':p.input,...p.steps,field].join(' → '),'lin-path');
+         for(const p of paths.filter(p=>['exclusion','membership'].includes(p.role)))
+           node(origins,'span',(p.role==='exclusion'?'Eleyen dal · ':'Üyelik · ')+[p.input,...p.steps].join(' → '),'lin-ctrl');
+         const deps=paths.filter(p=>['order','partition'].includes(p.role));
+         if(deps.length){
+           const box=node(side,'div',undefined,'lin-origin lin-window');
+           node(box,'b','Pencere koşulları · '+field);
+           for(const role of ['partition','order']){
+             for(const p of deps.filter(p=>p.role===role)){
+               const stop=p.steps.findLastIndex(s=>s==='PARTITION BY'||s.startsWith('ORDER BY '));
+               const row=node(box,'span');
+               node(row,'b',p.steps[stop]+' · ');
+               node(row,'code',[p.input,...p.steps.slice(0,stop)].join(' → '));
+               row.title=[p.input,...p.steps,field].join(' → ');
+             }
+           }
+         }
+       }else if(!x)node(origins,'span',field+' · Kaynak çözümlenemedi');
+     }
+     if(measured&&c){
+       const items=c.effects[i].filter(e=>source.value===''||e.sources.includes(Number(source.value)));
+       node(side,'p',items.length?(exclusion?'Bu kayıtlar sorgudan dışlandığında':'Bu kayıtlar çıkarıldığında'):'Seçimde geçerli bir etki gözlenmedi.');
+       const branches=node(side,'ul',undefined,'lin-branch');
+       for(const e of items){
+         const row=node(branches,'li');
+         if(e.sources.length>1)node(row,'i','Birlikte çıkarılan '+e.sources.length+' kayıt');
+         for(const k of e.sources)node(row,'b',describe(k));
+         node(row,'em',show(c.baseline[i])+' → '+show(e.result));
+       }
+     }
+     if(q.formula?.controls.length){
+       const ctrl=node(side,'div',undefined,'lin-origin lin-ctrl');
+       node(ctrl,'b','Sorgudaki koşullar');
+       for(const p of q.formula.controls)node(ctrl,'span',[p.input,...p.steps].join(' → '));
+     }
+     if(!q.formula||q.formula.partial)node(side,'small','Bazı SQL ifadeleri çözümlenemedi.');
+     if(q.reads){
+       const dep=node(side,'div',undefined,'lin-origin');
+       node(dep,'b','Sorgunun tamamında okunan alanlar');
+       for(const [name,fields] of Object.entries(q.reads))node(dep,'span',name+' · '+(fields.join(', ')||'satır sayımı'));
+       if(q.functions)node(dep,'small','İşlevler · '+q.functions.join(', '));
+     }
+   });
+ }
+ target.onchange=source.onchange=draw;draw();
+})();
+</script>
+</section>
+<details open><summary>Sonuç farkları</summary><pre>{
+  &quot;added&quot;: 4,
+  &quot;removed&quot;: 2,
+  &quot;modified&quot;: 0,
+  &quot;unchanged&quot;: 0,
+  &quot;columns_added&quot;: [],
+  &quot;columns_removed&quot;: [],
+  &quot;cells&quot;: {},
+  &quot;examples&quot;: [
+    {
+      &quot;key&quot;: [
+        2
+      ],
+      &quot;kind&quot;: &quot;removed&quot;,
+      &quot;row&quot;: {
+        &quot;amount&quot;: 50
+      }
+    }
+  ]
+}</pre></details><h2>Kaynak etkisi · 2 / 2</h2><p>Her satır başlangıç kopyasından tek başına çıkarıldı. Kısıt ihlali olan denemeler yalnız etkiyi gösterir.</p><details><summary>entries [2] · Önce 1 / Sonra 0 satır etkilendi </summary><pre>{
+  &quot;source&quot;: {
+    &quot;columns&quot;: [
+      &quot;id&quot;
+    ],
+    &quot;id&quot;: [
+      2
+    ],
+    &quot;table&quot;: &quot;entries&quot;
+  },
+  &quot;constraints_valid&quot;: true,
+  &quot;before&quot;: {
+    &quot;added&quot;: 0,
+    &quot;removed&quot;: 1,
+    &quot;modified&quot;: 0,
+    &quot;unchanged&quot;: 1,
+    &quot;columns_added&quot;: [],
+    &quot;columns_removed&quot;: [],
+    &quot;cells&quot;: {},
+    &quot;examples&quot;: [
+      {
+        &quot;key&quot;: [
+          2
+        ],
+        &quot;kind&quot;: &quot;removed&quot;,
+        &quot;row&quot;: {
+          &quot;amount&quot;: 50
+        }
+      }
+    ]
+  },
+  &quot;after&quot;: {
+    &quot;added&quot;: 0,
+    &quot;removed&quot;: 0,
+    &quot;modified&quot;: 0,
+    &quot;unchanged&quot;: 4,
+    &quot;columns_added&quot;: [],
+    &quot;columns_removed&quot;: [],
+    &quot;cells&quot;: {},
+    &quot;examples&quot;: []
+  }
+}</pre></details><details><summary>holds [81] · Önce 1 / Sonra 1 satır etkilendi </summary><pre>{
+  &quot;source&quot;: {
+    &quot;columns&quot;: [
+      &quot;id&quot;
+    ],
+    &quot;id&quot;: [
+      81
+    ],
+    &quot;table&quot;: &quot;holds&quot;
+  },
+  &quot;constraints_valid&quot;: true,
+  &quot;before&quot;: {
+    &quot;added&quot;: 0,
+    &quot;removed&quot;: 1,
+    &quot;modified&quot;: 0,
+    &quot;unchanged&quot;: 1,
+    &quot;columns_added&quot;: [],
+    &quot;columns_removed&quot;: [],
+    &quot;cells&quot;: {},
+    &quot;examples&quot;: [
+      {
+        &quot;key&quot;: [
+          2
+        ],
+        &quot;kind&quot;: &quot;removed&quot;,
+        &quot;row&quot;: {
+          &quot;amount&quot;: 50
+        }
+      }
+    ]
+  },
+  &quot;after&quot;: {
+    &quot;added&quot;: 1,
+    &quot;removed&quot;: 0,
+    &quot;modified&quot;: 0,
+    &quot;unchanged&quot;: 4,
+    &quot;columns_added&quot;: [],
+    &quot;columns_removed&quot;: [],
+    &quot;cells&quot;: {},
+    &quot;examples&quot;: [
+      {
+        &quot;key&quot;: [
+          2
+        ],
+        &quot;kind&quot;: &quot;added&quot;,
+        &quot;row&quot;: {
+          &quot;amount&quot;: 50
+        }
+      }
+    ]
+  }
+}</pre></details><footer>SQL Witness 0.13.0 · SQLite</footer></main></body></html>

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- kd:head -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>SQL Witness · Compare the rows behind a total</title>
+<meta name="description" content="Compare two SQL queries in SQLite or PostgreSQL. Trace a result to its source records and find the smallest set of selected records that explains a difference.">
+<meta name="author" content="Koray Öner">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","url":"https://sqlwitness.korayoner.dev/","author":{"@type":"Person","@id":"https://korayoner.dev/#oner-koray","name":"Koray Öner","alternateName":"Koray Oner","url":"https://korayoner.dev/","sameAs":["https://orcid.org/0009-0005-8730-3577","https://ssrn.com/author=13261728","https://ideas.repec.org/f/pko1242.html","https://figshare.com/authors/Koray_ner/26062677","https://independent.academia.edu/Koray%C3%96ner3","https://github.com/onerkoray","https://www.linkedin.com/in/korayoner/","https://www.xing.com/profile/Koray_Oener015108","https://osf.io/7y3tn/","https://www.webofscience.com/wos/author/record/RJD-0222-2026","https://growkudos.com/profile/Koray_%C3%96ner","https://www.scienceopen.com/user?vid=db6f9024-218f-4037-983c-3adfa915a742"],"identifier":"https://orcid.org/0009-0005-8730-3577"}}</script>
+<link rel="canonical" href="https://sqlwitness.korayoner.dev/">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="korayoner.dev">
+<meta property="og:title" content="SQL Witness · Compare the rows behind a total">
+<meta property="og:description" content="Compare two SQL queries in SQLite or PostgreSQL. Trace a result to its source records and find the smallest set of selected records that explains a difference.">
+<meta property="og:url" content="https://sqlwitness.korayoner.dev/">
+<meta property="og:image" content="https://sqlwitness.korayoner.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SQL Witness: compare the rows behind a total">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="kit.css">
+<!-- /kd:head -->
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+<script src="vendor/sql-asm.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="bar">
+<!-- kd:brand -->
+<a class="brand kd-brand" href="index.html" aria-label="SQL Witness"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M6 8H12M6 16H12M6 24H12M21 24H26" stroke="#e7e9ee" stroke-width="2.8" stroke-linecap="round"/><path d="M9 8H25M10 24H21" fill="none" stroke="#7d93f0" stroke-width="2.8" stroke-linecap="round"/><path d="M12 8C18 8 16 16 22 16H26" fill="none" stroke="#c88626" stroke-width="2.8" stroke-linecap="round"/></svg><span>SQL Witness</span><small>compare the rows behind a total</small></a>
+<!-- /kd:brand -->
+<nav><a href="https://github.com/onerkoray/sql-witness">GitHub ↗</a><a href="#cli" data-t="cli">CLI</a><a href="#evidence" data-t="evidence">Validation</a></nav>
+<button id="lang" lang="tr" title="Türkçe">TR</button>
+<button id="theme" aria-label="Switch theme"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="7.5"/><path d="M10 2.5a7.5 7.5 0 0 0 0 15Z" fill="currentColor"/></svg></button>
+<a class="icon" href="downloads/SQL-Witness-0.13.0-source.zip" download id="source" aria-label="Download source" title="Download source"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 6-6 6 6 6m10-12 6 6-6 6m-3-15-4 18"/></svg></a>
+</div></header>
+<main>
+<div class="intro"><div><h1 data-t="title">Which orders did the query count?</h1>
+<p data-t="lede">Two queries can agree on the total and still count different rows. Try changing one amount.</p></div>
+<a class="download btn" href="downloads/SQL-Witness-0.13.0-Windows-x64.zip" download><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 1v12m-5-5 5 5 5-5M2 13v4h16v-4"/></svg><span data-t="download">Windows x64</span> <small>v0.13.0</small></a></div>
+<section class="lab" aria-label="SQLite demo">
+<div class="cases"><div class="tabs" role="group" aria-label="Example">
+<button data-case="join" aria-pressed="true" data-t="join">Duplicate join</button>
+<button data-case="edge" aria-pressed="false" data-t="edge">Filter boundary</button>
+<button data-case="same" aria-pressed="false" data-t="same">Same rows</button></div>
+<span class="runtime" id="runtime">SQLite</span></div>
+<div class="work">
+<section class="viz">
+<div class="scores"><div><span class="dot" data-t="old">Original query</span><strong id="sum1">—</strong><small id="n1"></small></div>
+<div class="delta"><small data-t="gap">Difference</small><b id="gap">—</b></div>
+<div><span class="dot alt" data-t="new">Revised query</span><strong id="sum2">—</strong><small id="n2"></small></div></div>
+<div class="flow" id="flow" aria-label="Order matching">
+<div id="left" class="rows"></div>
+<svg id="links" viewBox="0 0 140 150" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div id="right" class="rows"></div></div>
+<div class="tools">
+<div><label for="amount" data-t="amount">Order 101 amount</label><div class="stepper"><button id="down" aria-label="−1">−</button><input id="amount" type="number" min="1" max="9999" value="500" inputmode="numeric"><button id="up" aria-label="+1">+</button></div></div>
+<div class="actions"><button class="primary" id="probe" data-t="probe">Find a counterexample</button><button id="reset" data-t="reset">Reset</button></div>
+</div>
+</section>
+<aside>
+<div class="query"><div class="query-title"><b data-t="sql">SQL comparison</b><button id="copy" data-t="copy">Copy SQL</button></div>
+<pre id="diff"></pre></div>
+<div class="reason" aria-live="polite"><h2 id="status">SQLite</h2><p id="why"></p><p id="note"></p></div>
+</aside></div></section>
+<noscript>JavaScript is required for the interactive example. The CLI and report work offline.</noscript>
+<a class="lineage-link" href="audit.html#lineage">
+<svg viewBox="0 0 40 40" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 8h5q5 0 5 5v14q0 5-5 5h-5m0-12h20"/><circle cx="7" cy="8" r="3"/><circle cx="7" cy="20" r="3"/><circle cx="7" cy="32" r="3"/><circle cx="33" cy="20" r="3"/></svg>
+<span><strong data-t="linTitle">Trace a result to its source</strong><small data-t="linText">Select total to trace SUM, the join condition and the effect of order 102.</small></span>
+<b data-t="linOpen">Explore lineage ↗</b></a>
+<nav class="lineage-cases" data-cases>
+<a href="window.html#lineage" data-t="windowLink">Same balance, different orders · UNION ALL and SUM OVER ↗</a>
+<a href="postgres-stages.html#lineage" data-t="stageLink">Trace the same window in PostgreSQL ↗</a>
+<a href="lineage.html#lineage" data-t="cteLink">Trace a CTE ↗</a>
+</nav>
+<section class="focus-case" id="cause-demo" aria-labelledby="cause-title">
+<div><h3 id="cause-title" data-t="causeTitle">Which two sales explain the 30-unit gap?</h3>
+<p data-t="causeText">The revised query applies a discount of 30 when sales total at least 80. Select a sale to exclude it from both queries. Select it again to restore it.</p>
+<div class="sale-actions">
+<button type="button" data-sale="60" aria-pressed="false">#11 · 60</button>
+<button type="button" data-sale="40" aria-pressed="false">#12 · 40</button>
+<button type="button" data-sale="25" aria-pressed="false">#13 · 25</button>
+<button type="button" data-sale="15" aria-pressed="false">#14 · 15</button>
+<button type="button" id="sale-reset" data-t="saleReset">Restore all</button></div>
+<div class="sale-results" aria-live="polite" aria-atomic="true">
+<span><span data-t="old">Original query</span> <b id="sale-old">140</b></span>
+<span><span data-t="new">Revised query</span> <b id="sale-new">110</b></span>
+<span id="sale-status"></span></div></div>
+<div class="focus-links"><a href="causes.html#lineage">SQLite ↗</a><a href="causes-postgres.html#lineage">PostgreSQL ↗</a></div>
+</section>
+<section class="focus-case" aria-labelledby="effects-title">
+<div><h3 id="effects-title" data-t="effectsTitle">Change one amount and follow every affected cell</h3>
+<p data-t="effectsText">Both balances start at 150 for entry 2. Change entry 1 from 100 to 125 and compare a correlated running total with a two-row window. The first query changes six cells, the second changes three.</p></div>
+<div class="focus-links"><a href="effects.html#lineage">SQLite ↗</a><a href="effects-postgres.html#lineage">PostgreSQL ↗</a></div>
+</section>
+<section class="focus-case" aria-labelledby="sets-title">
+<div><h3 id="sets-title" data-t="setsTitle">Which record blocks a result?</h3>
+<p data-t="setsText">Select hold 81. Entry 2 disappears from INTERSECT and appears in EXCEPT. Hold 82 has the same entry number but a different amount.</p></div>
+<div class="focus-links"><a href="sets.html#lineage">SQLite ↗</a><a href="sets-postgres.html#lineage">PostgreSQL ↗</a></div>
+</section>
+<section class="focus-case" aria-labelledby="tree-title">
+<div><h3 id="tree-title" data-t="treeTitle">Two paths to 300</h3>
+<p data-t="treeText">A recursive CTE walks a tree. Each query groups the rows by depth and sums two levels in a different order. Select record 40 to see why only the second total falls to 230.</p></div>
+<div class="focus-links"><a href="tree.html#lineage">SQLite ↗</a><a href="tree-postgres.html#lineage">PostgreSQL ↗</a></div>
+</section>
+<section class="focus-case" aria-labelledby="focus-title">
+<div><h3 id="focus-title" data-t="focusTitle">Three records behind one total</h3>
+<p data-t="focusText">Both queries return 1,000. Among 100,003 payments, removing payment 100001 changes only the first result. Compare six trials in each database.</p></div>
+<div class="focus-links"><a href="focus.html#lineage">SQLite ↗</a><a href="postgres-focus.html#lineage">PostgreSQL ↗</a></div>
+</section>
+<details id="auditPanel">
+<summary><strong data-t="inspect">Inspect the join</strong><span data-t="auditIntro">Compare results, trace source effects and find the smallest example</span></summary>
+<div class="auditContent">
+<div><h3 data-t="effect">Remove one record at a time</h3>
+<p><span data-t="scope">Order count / total</span> · <b id="auditBase"></b></p>
+<table><thead><tr><th data-t="removed">Removed record</th><th data-t="old">Original query</th><th data-t="new">Revised query</th></tr></thead><tbody id="effects"></tbody></table>
+<small data-t="invalid">* Removing an order referenced by a label violates a foreign key. These examples are excluded from valid counterexamples.</small></div>
+<div><h3 data-t="allCases">All subsets</h3><p id="auditSummary"></p><p id="auditWitness"></p>
+<strong id="auditResult"></strong><pre>.\sql-witness.exe audit --demo --lineage --depth 3 --show-keys</pre><a href="audit.html" data-t="auditReport">Full CLI report ↗</a></div>
+</div></details>
+<div class="below">
+<section id="cli"><div class="heading"><h2 data-t="run">Reproduce with the CLI</h2><a href="report.html" data-t="report">Sample report ↗</a></div>
+<div class="focus-links project-links"><a href="https://github.com/onerkoray/sql-witness">GitHub ↗</a><a href="https://github.com/onerkoray/sql-witness/releases" data-t="releases">Releases ↗</a><a href="https://github.com/onerkoray/sql-witness/issues" data-t="issues">Report an issue ↗</a><a href="https://oss.korayoner.dev/#sqlwitness">OSS ↗</a></div>
+<p data-t="runtext">Unzip the Windows package and run the join example in PowerShell. The CLI repeats the change on a private SQLite snapshot.</p>
+<div class="command"><code id="command">.\sql-witness.exe demo --probe orders.id.amount --radius 12 --show-keys</code><button id="copyCmd" data-t="copyCmd">Copy</button></div>
+<details><summary data-t="own">Check your own queries</summary><p data-t="spec">Return group_key, row_id and integer value before aggregation. Use a stable primary key and whole units such as cents.</p>
+<pre>.\sql-witness.exe check --db shop.sqlite --before before.sql --after after.sql --probe orders.id.amount --radius 12 --html review.html</pre>
+<a href="downloads/SQL-Witness-0.13.0-source.zip" download data-t="source">Download source ↓</a>
+<a href="postgres.sql" download data-t="export">PostgreSQL export ↓</a></details>
+<details id="postgres"><summary data-t="pgTitle">Connect to PostgreSQL 16–19</summary>
+<p data-t="pgIntro">Run the two sample queries in a single read-only snapshot. Use a trusted TLS server, replace the connection settings and supply the password through SQL_WITNESS_PGPASSWORD.</p>
+<div class="command"><code id="pgCommand">.\sql-witness.exe postgres --host db.example.org --database reporting --user report_reader --before examples/pg-before.sql --after examples/pg-after.sql --json</code><button id="copyPg" data-t="copyCmd">Copy</button></div>
+<p data-t="pgKey">For cell differences in your own queries, add a unique key such as --key region,id. PostgreSQL can exclude records from read-only queries with --lineage and --trace-rows.</p>
+<a href="pg-before.sql" download>pg-before.sql ↓</a><a href="pg-after.sql" download>pg-after.sql ↓</a>
+<a href="postgres-validation.json" data-t="pgRuns">Connection tests ↗</a></details></section>
+<section id="evidence"><div class="heading"><h2 data-t="evidence">Validation</h2><a href="validation.json" data-t="record">Test results ↗</a></div>
+<p data-t="context">Of 1,957 complete comparisons in Civil Day Atlas, 404 had the same summary but different readings. These are selected time zone revisions.</p>
+<div class="strip" role="img" aria-label="1553 / 404"><i></i></div>
+<div class="legend"><span class="dot"><b>1,553</b> <span data-t="summ">Summary changed</span></span><span class="dot alt"><b>404</b> <span data-t="rows">Only rows changed</span></span></div>
+<a href="causal-validation.json" data-t="causeTests">Attribution checks ↗</a>
+<a href="effects-validation.json" data-t="effectsTests">Record impact checks ↗</a>
+<details id="scale"><summary data-t="scale">Trace a cell across two million rows</summary>
+<p data-t="scaleInfo">Two windows scan 500,000 groups in opposite directions. Each run checks the effects of 12 records. Choose a database to compare median times per request in local tests.</p>
+<div class="scale-tabs" role="group" aria-label="Database">
+<button type="button" aria-pressed="true" data-engine="sqlite" data-metrics="[2018.17,193.49,254.17,415.46,18.14]">SQLite</button>
+<button type="button" aria-pressed="false" data-engine="postgres" data-metrics="[3243.88,252.68,310.87,463.25,15.53]">PostgreSQL 19</button>
+</div>
+<div id="scale-chart" aria-live="polite">
+<div><span data-t="primary">Primary key only</span><b></b><meter min="0"></meter></div>
+<div><span data-t="indexed">With index · 1 client</span><b></b><meter min="0"></meter></div>
+<div><span data-t="four">With index · 4 clients</span><b></b><meter min="0"></meter></div>
+<div><span data-t="eight">With index · 8 clients</span><b></b><meter min="0"></meter></div>
+<strong id="rate"></strong>
+</div>
+<p data-t="scaleNote">The added index covers zone, bucket and amount. Timings include startup and all 12 trials. Synthetic data on Windows x64.</p>
+<a href="scale-sqlite.json">SQLite ↗</a><a href="scale-postgres.json">PostgreSQL ↗</a>
+</details>
+<details id="performance"><summary data-t="perf">Comparison benchmarks</summary>
+<p data-t="setup">Each query returned one million rows in integer key order. Both modes found the last row change and produced identical reports. Figures are medians of four runs on Windows x64.</p>
+<table>
+<thead><tr><th data-t="mode">Mode</th><th data-t="time">Time</th><th data-t="memory">Peak memory</th></tr></thead>
+<tbody><tr><th data-t="buffer">Default</th><td id="buffered-ms">852 ms</td><td id="buffered-mib">187 MiB</td></tr>
+<tr><th data-t="ordered">Ordered</th><td id="ordered-ms">356 ms</td><td id="ordered-mib">8.68 MiB</td></tr></tbody></table>
+<p data-t="cases">A ±1 search detected 2 of 24 synthetic filter boundaries. A ±12 search verified all 24. Three matching controls produced no differences.</p>
+<p data-t="load">Local lineage tests on 100,000 synthetic rows. Median time per request for one client and two concurrent clients, including CLI startup and record impact trials.</p>
+<table id="load-results">
+<thead><tr><th data-t="task">Query</th><th data-t="oneClient">1 client</th><th data-t="twoClients">2 clients</th></tr></thead>
+<tbody id="load-body"><tr><th>SQLite<br><span data-t="recursive">Recursive CTE</span></th><td>43 ms</td><td>46 ms</td></tr>
+<tr><th>SQLite<br><span data-t="grouped_window">Grouped window</span></th><td>245 ms</td><td>251 ms</td></tr>
+<tr><th>PostgreSQL 19<br><span data-t="recursive">Recursive CTE</span></th><td>110 ms</td><td>108 ms</td></tr>
+<tr><th>PostgreSQL 19<br><span data-t="grouped_window">Grouped window</span></th><td>390 ms</td><td>415 ms</td></tr></tbody>
+</table>
+<a href="load-sqlite.json">SQLite ↗</a><a href="load-postgres.json">PostgreSQL ↗</a>
+<a href="stages-validation.json" data-t="stageTests">Window frame tests ↗</a><a href="lineage-validation.json" data-t="linTests">Lineage validation ↗</a><a href="benchmark.json" data-t="raw">Raw measurements ↗</a></details>
+<details><summary data-t="method">Methods and limits</summary><p data-t="limits">The browser runs fixed examples in SQLite via sql.js. The search starts at 500 and changes a single cell by up to ±12. The CLI defaults to ±1. Finding no difference does not prove equivalence.</p>
+<a href="https://github.com/onerkoray/civil-day-atlas">Civil Day Atlas ↗</a><a href="https://trueup.korayoner.dev/">trueup ↗</a></details></section>
+</div></main>
+<!-- kd:foot -->
+<footer class="foot kd-foot">
+<span class="kd-by"><span>Built by</span> <a href="https://korayoner.dev/hakkimda/">Koray Öner</a></span>
+<span class="kd-grow">The example runs on your device.</span>
+<span>MIT</span>
+<a href="https://github.com/onerkoray/sql-witness">Source</a>
+<a class="kd-directory" href="https://oss.korayoner.dev/">Open source</a>
+<details class="kd-family"><summary>More projects</summary><nav aria-label="Projects on korayoner.dev">
+<a href="https://asof.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M7 25V7M7 25h18" stroke="#8b919a" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="11" y="15" width="7" height="6" rx="1.5" fill="#7d93f0"/><rect x="18" y="10" width="6" height="5" rx="1.5" fill="#c88626"/></svg><b>asof</b><span>effective-dated rules, as they were known</span></a>
+<a href="https://blastmap.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><circle cx="16" cy="16" r="10" fill="none" stroke="#8b919a" stroke-width="2"/><circle cx="16" cy="16" r="5.5" fill="none" stroke="#c88626" stroke-width="2"/><circle cx="16" cy="16" r="2" fill="#7d93f0"/></svg><b>blastmap</b><span>what fails when a provider does</span></a>
+<a href="https://claimtrace.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M7 10h11M7 16h8M7 22h11" stroke="#8b919a" stroke-width="2.2" stroke-linecap="round" fill="none"/><circle cx="23" cy="16" r="4" fill="none" stroke="#c88626" stroke-width="2.2"/><path d="M15 16h4" stroke="#c88626" stroke-width="2.2"/></svg><b>ClaimTrace</b><span>find published numbers that no longer match their data</span></a>
+<a href="https://cloakdb.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><circle cx="16" cy="16" r="9" fill="none" stroke="#7d93f0" stroke-width="3"/><circle cx="16" cy="16" r="3" fill="#c88626"/></svg><b>CloakDB</b><span>masking policies for test data</span></a>
+<a href="https://cohortfold.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M23 8H8v16h15" fill="none" stroke="#91a5ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M14 10v12l10-6z" fill="#7d93f0"/><circle cx="24" cy="16" r="3" fill="#e4a347"/></svg><b>CohortFold</b><span>privacy across data releases</span></a>
+<a href="https://config-replay.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><rect x="6" y="8" width="9" height="16" rx="2" fill="#7d93f0"/><rect x="17" y="8" width="9" height="16" rx="2" fill="none" stroke="#c88626" stroke-width="2"/></svg><b>Config Replay</b><span>what an upgrade changes when your config does not</span></a>
+<a href="https://locale-cases.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><circle cx="11" cy="8.6" r="1.9" fill="#e7e9ee"/><rect x="9.5" y="12" width="3" height="12" rx="1.2" fill="#e7e9ee"/><rect x="19.5" y="14" width="3" height="10" rx="1.2" fill="#c88626"/></svg><b>Locale Cases</b><span>does your stack get the letters right?</span></a>
+<a href="https://stunt.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><rect x="6" y="7" width="13" height="15" rx="2.5" fill="#e7e9ee"/><rect x="13" y="11" width="13" height="15" rx="2.5" fill="none" stroke="#7d93f0" stroke-width="2" stroke-dasharray="3 2.4"/></svg><b>Stunt</b><span>production-shaped data, without production data</span></a>
+<a href="https://agc.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M5 10h5m5 0h12M5 16h12m5 0h5M5 22h5m5 0h5" stroke="#7d93f0" stroke-width="3" stroke-linecap="round"/><circle cx="26" cy="22" r="2" fill="#c88626"/></svg><b>AGC</b><span>historical telegram reader</span></a>
+<a href="https://gird.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M23 9a10 10 0 1 0 3 7H16" fill="none" stroke="#7d93f0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="16" r="3.5" fill="#c88626"/></svg><b>GIRD</b><span>global indicator revisions</span></a>
+<a href="https://translationum.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><clipPath id="kd-tr"><rect x="7" y="7" width="18" height="18" rx="4"/></clipPath><g clip-path="url(#kd-tr)"><path d="M7 7h18L7 25z" fill="#7d93f0"/><path d="M25 7v18H7z" fill="#c88626"/></g><rect x="13" y="13" width="6" height="6" rx="1.5" fill="#14171d"/></svg><b>Translationum</b><span>after UNESCO’s Index Translationum</span></a>
+<a href="https://civilday.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><circle cx="16" cy="16" r="9" fill="none" stroke="#8b919a" stroke-width="2.4" stroke-dasharray="49.5 7.05" transform="rotate(-90 16 16)"/><path d="M16 10v6l4.5 3" fill="none" stroke="#7d93f0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12.6" cy="7.7" r="2" fill="#c88626"/></svg><b>Civil Day Atlas</b><span>how long a local day lasts</span></a>
+<a href="https://chronorule.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M23 8a10.5 10.5 0 1 0 0 16" stroke="#7d93f0" stroke-width="2.8" stroke-linecap="round" fill="none"/><path d="M16 9v7l4.5 3" stroke="#e7e9ee" stroke-width="2.4" stroke-linecap="round" fill="none"/><circle cx="26" cy="16" r="2.5" fill="#c88626"/></svg><b>ChronoRule</b><span>what changed behind the same total?</span></a>
+<a href="https://stormledger.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><g transform="scale(.8)" fill="none" stroke-linecap="round" stroke-width="3.3"><path d="M30 19C30 6 10 9 6 23M10 21C10 34 30 31 34 17" stroke="#a5bcff"/><circle cx="20" cy="20" r="3" fill="#ffb247" stroke="#ffb247"/></g></svg><b>StormLedger</b><span>one cyclone, different estimates</span></a>
+<a href="https://trilemma.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M16 5.5 26 24H6Z" fill="none" stroke="#7d93f0" stroke-width="2.25" stroke-linejoin="round"/><circle cx="16" cy="17.5" r="3" fill="#c88626"/></svg><b>Trilemma</b><span>what decides a simulated fraction?</span></a>
+<a href="https://sqlwitness.korayoner.dev/" aria-current="page"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M6 8H12M6 16H12M6 24H12M21 24H26" stroke="#e7e9ee" stroke-width="2.8" stroke-linecap="round"/><path d="M9 8H25M10 24H21" fill="none" stroke="#7d93f0" stroke-width="2.8" stroke-linecap="round"/><path d="M12 8C18 8 16 16 22 16H26" fill="none" stroke="#c88626" stroke-width="2.8" stroke-linecap="round"/></svg><b>SQL Witness</b><span>compare the rows behind a total</span></a>
+<a href="https://trueup.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M7 9.5h6.5M7 14h9M7 18.5h6M7 23h9" stroke="#8b919a" stroke-width="2" stroke-linecap="round" fill="none"/><path d="m16.5 17.5 3.5 3.5 6-8" stroke="#c88626" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><b>trueup</b><span>compare two databases, keep the fixes you choose</span></a>
+<a href="https://veri.korayoner.dev/" hreflang="tr"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><g fill="#8b919a"><rect x="6" y="6" width="5.6" height="5.6" rx="1.5" fill-opacity=".3"/><rect x="13.2" y="6" width="5.6" height="5.6" rx="1.5" fill-opacity=".62"/><rect x="6" y="13.2" width="5.6" height="5.6" rx="1.5" fill-opacity=".62"/><rect x="20.4" y="13.2" width="5.6" height="5.6" rx="1.5" fill-opacity=".3"/><rect x="13.2" y="20.4" width="5.6" height="5.6" rx="1.5" fill-opacity=".62"/><rect x="20.4" y="20.4" width="5.6" height="5.6" rx="1.5" fill-opacity=".3"/></g><rect x="6" y="20.4" width="5.6" height="5.6" rx="1.5" fill="#7d93f0"/><rect x="13.2" y="13.2" width="5.6" height="5.6" rx="1.5" fill="#7d93f0"/><rect x="20.4" y="6" width="5.6" height="5.6" rx="1.5" fill="#c88626"/></svg><b>Türkiye Verisi</b><span>international data on Türkiye, with sources</span></a>
+<a href="https://origindag.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M8 8 24 16 8 24Z" stroke="#94aafd" stroke-width="1.7"/><circle cx="8" cy="8" r="3.8" fill="#93aaff"/><circle cx="8" cy="24" r="3.8" fill="#e5ebff"/><circle cx="24" cy="16" r="4" fill="#e9aa51"/></svg><b>OriginDAG</b><span>can a costlier part lower the total bill?</span></a>
+<a href="https://margindag.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path fill="none" d="M7 22 16 13 25 9" stroke="#94aafd" stroke-width="1.9"/><path fill="none" d="M7 11 16 13 25 24" stroke="#e5ebff" stroke-width="1.9"/><circle cx="7" cy="22" r="3.2" fill="#93aaff"/><circle cx="7" cy="11" r="3.2" fill="#e5ebff"/><circle cx="16" cy="13" r="4" fill="#e9aa51"/><circle cx="25" cy="9" r="3.2" fill="#93aaff"/><circle cx="25" cy="24" r="3.2" fill="#e5ebff"/></svg><b>MarginDAG</b><span>at which usage does a deal lose money?</span></a>
+<a href="https://resildag.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path fill="none" d="M16 7 7 16 16 25 25 16Z" stroke="#94aafd" stroke-width="1.8"/><circle cx="16" cy="7" r="3.2" fill="#e5ebff"/><circle cx="7" cy="16" r="3.2" fill="#93aaff"/><circle cx="25" cy="16" r="3.2" fill="#93aaff"/><circle cx="16" cy="25" r="4" fill="#e9aa51"/></svg><b>ResilDAG</b><span>what stops when one part is missing?</span></a>
+<a href="https://veribind.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path fill="none" d="M5 15.5h22" stroke="#8b919a" stroke-width="1.6" stroke-dasharray="3 2"/><path fill="none" d="m7 9 9 14 9-13" stroke="#7d93f0" stroke-width="3" stroke-linejoin="round"/><circle cx="7" cy="9" r="2.7" fill="#7d93f0"/><circle cx="16" cy="23" r="3.1" fill="#c88626"/><circle cx="25" cy="10" r="2.7" fill="#7d93f0"/></svg><b>Veribind</b><span>which claims changed after a data revision?</span></a>
+<a href="https://wordtrail.korayoner.dev/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#14171d"/><path d="M8 24C10 16 15 18 16 12S22 7 24 8" fill="none" stroke="#7d93f0" stroke-width="2.4" stroke-linecap="round"/><circle cx="8" cy="24" r="2.6" fill="#c88626"/><circle cx="24" cy="8" r="2.6" fill="#e7e9ee"/></svg><b>wordtrail</b><span>where words come from</span></a>
+<a class="kd-home" href="https://korayoner.dev/"><span>korayoner.dev</span></a>
+</nav></details>
+</footer>
+<!-- /kd:foot -->
+</body></html>

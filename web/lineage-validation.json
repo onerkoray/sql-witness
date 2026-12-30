@@ -1,0 +1,13 @@
+{
+  "engine": "sql-witness 0.13.0",
+  "source_rows": 9,
+  "output_cells": 16,
+  "valid": 54,
+  "rejected": 75,
+  "minimal_effects_by_size": [
+    16,
+    8,
+    4
+  ],
+  "source_unchanged": true
+}

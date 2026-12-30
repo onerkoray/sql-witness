@@ -1,0 +1,57 @@
+name: SQL Witness
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  homepage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - run: node scripts/kit/kit.mjs check web
+      - run: node scripts/publish-site.mjs
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - run: cargo +stable fmt --all --check
+      - run: cargo +stable clippy --locked --all-targets -- -D warnings
+      - run: cargo +stable test --locked
+      - run: cargo +stable build --locked --release
+      - name: Independent checks
+        shell: bash
+        run: |
+          set -eu
+          exe=target/release/sql-witness
+          if [ "$RUNNER_OS" = "Windows" ]; then exe="$exe.exe"; fi
+          python3 -B -m unittest -v
+          python3 -B verify.py "$exe"
+          python3 -B benchmark.py "$exe" --quick
+          python3 -B scripts/lineage_test.py "$exe"
+          python3 -B scripts/build-lineage.py "$exe"
+          python3 -B scripts/focus_test.py "$exe"
+          python3 -B scripts/stages_test.py "$exe"
+          python3 -B scripts/qualification.py "$exe"
+          python3 -B scripts/effects_test.py "$exe"
+          python3 -B scripts/causal_test.py "$exe"
+      - name: Test PostgreSQL snapshots, TLS and disconnects
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for major in 16 17 18 19; do
+            docker pull "postgres:${major}-bookworm"
+            python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker "$major"
+          done

@@ -1,0 +1,18 @@
+{
+  "engine": "sql-witness 0.13.0",
+  "source_rows": 100003,
+  "scoped_output_rows": 1,
+  "prioritized": 3,
+  "tested": 6,
+  "effects": [
+    {
+      "100001": "600",
+      "100002": "400"
+    },
+    {
+      "100002": "400",
+      "100003": "600"
+    }
+  ],
+  "source_unchanged": true
+}

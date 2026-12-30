@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>SQL Witness · Sorgu karşılaştırması</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:#142238;font:16px/1.52 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1050px;margin:auto;padding:30px 32px 54px}
+nav,header,.tools{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}nav{border-bottom:1px solid #cbd5dd;padding-bottom:18px}nav b{font-size:19px;letter-spacing:-.5px}nav b:before{content:"";display:inline-block;width:10px;height:18px;background:#007762;border-right:4px solid #f3f5f6;box-shadow:7px 0 #12283d;margin:0 18px -2px 0}
+header{margin:30px 0 20px}h1,h2,p{margin:0}h1{font-size:clamp(29px,4vw,41px);line-height:1.14;letter-spacing:-1.5px}h2{font-size:23px;letter-spacing:-.65px;margin:30px 0 14px}header p,footer,small{color:#526579;font-size:14px}
+.grid,.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.grid div,.plans div,details{background:white;border:1px solid #d9e0e6;border-radius:12px;padding:18px 21px;overflow-wrap:anywhere}.grid strong{display:block;font-size:34px;letter-spacing:-1px;line-height:1.24;margin-top:5px}.metrics div:first-child strong{color:#b74814}.metrics div:last-child strong{color:#007762}
+.panel{background:#102c40;color:#fff;padding:24px 26px;border-radius:15px;margin-top:18px}.panel .grid{margin:20px 0}.panel .grid div{background:#193b50;border-color:#365366;font-size:14px}.panel .grid strong{font-size:29px}.panel h2{margin:7px 0}.panel p,.panel small{color:#d5e4ec}.panel small{display:block;margin-top:8px}.eyebrow{font-size:13px;letter-spacing:1.2px;color:#8cead1;overflow-wrap:anywhere}.panel b,.panel strong{color:#90f2d4}
+button,input,select{background:white;color:#142238;border:1px solid #bac8d3;padding:9px 12px;border-radius:8px;font:inherit;font-size:14px;max-width:100%}button,select,summary{cursor:pointer}button:hover{background:#def6ee}.tools{justify-content:start;margin-bottom:14px}.tools output{margin-left:auto;font-size:14px}details{margin-bottom:10px}summary b{color:#647488}summary span{float:right;color:#995016;font-weight:600}details p{margin:13px 0;color:#425268;font-size:14px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}td,th{padding:10px;border-top:1px solid #e1e7eb}th{font-size:13px;color:#50657a;background:#f6f8fa}td:first-child,th:first-child{text-align:left}td:last-child{color:#a64019;font-weight:700}.plans{grid-template-columns:repeat(2,minmax(0,1fr))}pre{white-space:pre-wrap;margin-bottom:0;color:#13665d}footer{margin-top:30px}
+@media(max-width:690px){main{padding:20px 14px}.grid,.plans{grid-template-columns:1fr;gap:8px}.metrics div{display:flex;align-items:center;justify-content:space-between}.grid div,details,.panel{padding:14px}.metrics strong{font-size:25px;margin:0}summary span{display:block;float:none}.tools output{margin:0}code{overflow-wrap:anywhere}.tools label{width:100%}td,th{padding:8px 4px;font-size:13px;white-space:normal;overflow-wrap:anywhere}th{font-size:12px}.grid div,.plans div{min-width:0}summary span{float:none}}
+@media print{button,.tools{display:none}body{background:white}main{padding:0}.panel,.panel *{background:white!important;color:#142238!important}details,.panel{break-inside:avoid}}
+</style>
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+ const items=[...document.querySelectorAll("details")],kind=document.querySelector("#kind"),search=document.querySelector("#search");
+ if(kind){const apply=()=>{let n=0;const q=search.value.trim().toLocaleLowerCase("tr");
+ for(const item of items){item.hidden=!!((kind.value&&kind.value!==item.dataset.kind)||(q&&!item.textContent.toLocaleLowerCase("tr").includes(q)));if(!item.hidden)n++}
+ document.querySelector("#count").textContent=n+" / "+items.length+" grup"};
+ kind.onchange=search.oninput=apply;apply()}
+ document.querySelector("button").onclick=()=>{const closed=items.filter(x=>!x.hidden&&!x.open);closed.forEach(x=>x.open=true);window.addEventListener("afterprint",()=>closed.forEach(x=>x.open=false),{once:true});window.print()}
+})
+</script></head><body><main><nav><b>SQL Witness</b><button>Yazdır / PDF</button></nav>

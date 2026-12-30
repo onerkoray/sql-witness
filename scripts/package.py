@@ -1,0 +1,113 @@
+"""Build local review packages from a tested Windows release. No network or publication."""
+from pathlib import Path
+import hashlib
+import json
+import shutil
+import subprocess
+import zipfile
+
+root = Path(__file__).resolve().parent.parent
+version = json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
+exe = root / "target/windows/release/sql-witness.exe"
+if subprocess.check_output([exe, "--version"]).decode().strip() != f"sql-witness {version}":
+    raise SystemExit("CLI and site versions differ")
+if json.loads((root / "validation.json").read_text(encoding="utf-8"))["engine"] != "sql-witness " + version:
+    raise SystemExit("Missing validation for this release")
+if json.loads((root / "benchmark.json").read_text(encoding="utf-8"))["engine"] != "sql-witness " + version:
+    raise SystemExit("Missing benchmark for this release")
+pg = json.loads((root / "postgres-validation.json").read_text(encoding="utf-8"))
+required = {"partition_filter", "recursive_cte", "recursive_cycle", "grouped_window", "tls_verified", "untrusted_ca_rejected", "read_only", "snapshot_during_commit", "timeout",
+            "multistage", "focus_only", "record_exclusion", "window_union", "expression_paths", "column_lineage", "disconnect", "restricted_role", "keyed_diff", "export_parity", "empty_type_check", "partial_output_rejected"}
+if (len(pg) != 4 or {int(r["server"].split()[1].split(".")[0]) for r in pg} != {16, 17, 18, 19}
+        or any(r["engine"] != "sql-witness " + version or any(r.get(k) is not True for k in required) for r in pg)):
+    raise SystemExit("PostgreSQL test matrix is incomplete or stale")
+line = json.loads((root / "lineage-validation.json").read_text(encoding="utf-8"))
+if (line["engine"] != "sql-witness " + version or not line["source_unchanged"]
+        or line["minimal_effects_by_size"] != [16, 8, 4] or line["output_cells"] != 16):
+    raise SystemExit("Lineage validation is incomplete or stale")
+focus = json.loads((root / "focus-validation.json").read_text(encoding="utf-8"))
+if (focus["engine"] != "sql-witness " + version or not focus["source_unchanged"] or focus["tested"] != 6
+        or focus["source_rows"] != 100003 or focus["prioritized"] != 3 or focus["scoped_output_rows"] != 1):
+    raise SystemExit("Focus validation is incomplete or stale")
+stages = json.loads((root / "stages-validation.json").read_text(encoding="utf-8"))
+if (stages["engine"] != "sql-witness " + version or stages["verified_frames"] != 36
+        or not stages["source_unchanged"] or any(r["stage_rows"] != 10005 for r in pg)):
+    raise SystemExit("Missing multistage validation")
+for db, prefix in [("sqlite", "SQLite"), ("postgres", "PostgreSQL ")]:
+    scale = json.loads((root / f"scale-{db}.json").read_text(encoding="utf-8"))
+    if (scale["engine"] != "sql-witness " + version or not scale["database"].startswith(prefix)
+            or scale["scope"] != "local_synthetic" or not scale["source_unchanged"]
+            or scale["rows"] != 2000000 or scale["groups"] != 500000 or scale["partitions"] != 256
+            or scale["verified_runs"] != 32 or scale["candidates"] != 12
+            or any(len(scale[k]["ms"]) != 3 for k in ("primary_only", "indexed"))
+            or [(r["workers"],len(r["ms"])) for r in scale["parallel"]] != [(4,8),(8,16)]):
+        raise SystemExit(f"Missing scale validation for {db}")
+    load = json.loads((root / f"load-{db}.json").read_text(encoding="utf-8"))
+    if (load["engine"] != "sql-witness " + version or not load["database"].startswith(prefix)
+            or load["scope"] != "local_synthetic" or not load["source_unchanged"]
+            or load["rows"] != 100000 or load["concurrency"] != 2 or load["verified_runs"] != 20
+            or [(w["name"], w["candidates"]) for w in load["workloads"]] != [("recursive",10), ("grouped_window",8)]
+            or any(len(w["serial_ms"]) != 5 or len(w["parallel_ms"]) != 4 for w in load["workloads"])):
+        raise SystemExit(f"Missing local load checks for {db}")
+effects=json.loads((root/"effects-validation.json").read_text(encoding="utf-8"))
+if (effects["engine"]!="sql-witness "+version or effects["record_trials"]!=4 or effects["affected_cells"]!=34
+        or effects.get("update_cells_by_query")!=[10000,3]
+        or not all(effects[k] for k in ["source_unchanged","redaction","missing_target","correlated","membership"])
+        or any(not r.get("set_operations") or not r.get("correlated") or r.get("record_effects")!=34 for r in pg)):
+    raise SystemExit("Record effect validation is incomplete or stale")
+causes=json.loads((root/"causal-validation.json").read_text(encoding="utf-8"))
+expected={"minimum_size":2,"solutions":4,"subsets":15,"permutations":24,
+          "gap_share_sum":"-30","replayed":True,"budget_checked":True,"redaction":True}
+if (causes.get("engine")!="sql-witness "+version or not causes.get("source_unchanged")
+        or any(case.get(k)!=v for case in [causes]+[r.get("causal",{}) for r in pg] for k,v in expected.items())):
+    raise SystemExit("Missing or stale causal validation")
+reports=[("effects-validation.json","effects-validation.json"),("causal-validation.json","causal-validation.json")]
+for kind in ["Effects","Sets","Causes"]:
+    for suffix in ["","-Postgres"]:
+        name=kind+suffix
+        reports.append((f"SQL-Witness-{name}.html",name.lower()+".html"))
+for src, dest in reports+[("scale-sqlite.json","scale-sqlite.json"), ("scale-postgres.json","scale-postgres.json"),
+                  ("SQL-Witness-Tree.html","tree.html"), ("SQL-Witness-Tree-Postgres.html","tree-postgres.html"),
+                  ("load-sqlite.json","load-sqlite.json"), ("load-postgres.json","load-postgres.json"),
+                  ("SQL-Witness-Stages-Postgres.html","postgres-stages.html"), ("stages-validation.json","stages-validation.json"),
+                  ("SQL-Witness-Focus.html","focus.html"), ("SQL-Witness-Postgres.html","postgres-focus.html"),
+                  ("focus-validation.json","focus-validation.json"), ("SQL-Witness-Window.html","window.html"), ("SQL-Witness-Lineage.html","lineage.html"), ("lineage-validation.json","lineage-validation.json"), ("postgres-validation.json","postgres-validation.json"), ("benchmark.json","benchmark.json"), ("validation.json","validation.json"),
+                  ("SQL-Witness-Audit.html","audit.html"), ("SQL-Witness-Demo.html","report.html")]:
+    if (root / src).read_bytes() != (root / "web" / dest).read_bytes():
+        raise SystemExit(f"Stale site asset {dest}")
+common = ["LICENSE", "SQL-Witness-Tree.html", "SQL-Witness-Tree-Postgres.html", "load-sqlite.json", "load-postgres.json", "PERFORMANS.md", "SQL-Witness-Stages-Postgres.html", "stages-validation.json", "SQL-Witness-Postgres.html", "SQL-Witness-Focus.html", "focus-validation.json", "SQL-Witness-Window.html", "SQL-Witness-Lineage.html", "VERI-KOKENI.md", "lineage-validation.json", "POSTGRESQL.md", "postgres-validation.json", "SQL-Witness-Audit.html", "AUDIT.md", "benchmark.json", "KARSILASTIRMA.md", "README.md", "FAZLAR.md", "validation.json", "SQL-Witness-Demo.html", "examples"]
+common.extend(["NEDENSELLIK.md","scale-sqlite.json", "scale-postgres.json"])
+common.extend(src for src,_ in reports)
+source = common + ["vercel.json", ".vercelignore", ".gitattributes", "src", "tests", ".github", "scripts", ".gitignore", "web", "Cargo.lock", "Cargo.toml",
+                   "build-windows.ps1", "verify.py", "benchmark.py", "katkilar.py", "test_katkilar.py", "package.json", "package-lock.json"]
+hashes = []
+def bundle(label, paths):
+    archive = root / f"SQL-Witness-{version}-{label}.zip"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=8) as z:
+        for name in paths:
+            item = root / name
+            for path in sorted(item.rglob("*")) if item.is_dir() else [item]:
+                if not path.is_file() or "__pycache__" in path.parts:
+                    continue
+                if path.is_relative_to(root / "web/downloads"):
+                    if label == "source" or path.name not in {
+                        f"SQL-Witness-{version}-Windows-x64.zip", f"SQL-Witness-{version}-source.zip",
+                        "SHA256SUMS.txt"
+                    }:
+                        continue
+                arc = path.name if path == exe else path.relative_to(root).as_posix()
+                z.write(path, arc)
+    with zipfile.ZipFile(archive) as check:
+        if check.testzip() is not None or len(check.namelist()) != len(set(check.namelist())):
+            raise SystemExit(f"Invalid archive {archive.name}")
+    hashes.append(hashlib.sha256(archive.read_bytes()).hexdigest() + "  " + archive.name)
+    print(archive.name, archive.stat().st_size)
+    return archive
+
+downloads = root / "web/downloads"
+downloads.mkdir(exist_ok=True)
+for part in [bundle("Windows-x64",common+[exe]),bundle("source",source)]:
+    shutil.copyfile(part, downloads / part.name)
+(downloads / "SHA256SUMS.txt").write_text("\n".join(hashes)+"\n", encoding="ascii")
+bundle("site", ["web","oss-preview"])
+(root / "SHA256SUMS.txt").write_text("\n".join(hashes)+"\n", encoding="ascii")

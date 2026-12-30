@@ -1,0 +1,236 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome',headless:true});
+const errors=[];
+const {version}=JSON.parse(readFileSync('package.json'));
+mkdirSync('target',{recursive:true});
+try {
+ for (const width of [320,390,768,1360]){
+  const page=await browser.newPage({viewport:{width,height:980},colorScheme:width===390?'dark':'light'});
+  page.setDefaultTimeout(6000);
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,140))});
+  await page.route(/^https?:/,r=>{errors.push(r.request().url());return r.abort()});
+  const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'horizontal overflow at '+width);
+  if(width===1360 && existsSync('oss-preview/directory.html')){
+   await page.goto(pathToFileURL('oss-preview/directory.html').href);
+   await page.locator('input[type=search]').fill('SQL Witness');
+   await page.locator('a.primary[href="../web/index.html"]:visible').first().click();
+  }else await page.goto(pathToFileURL('web/index.html').href);
+  await page.waitForFunction(()=>document.querySelector('#sum1')?.textContent==='1,250');
+  await page.evaluate(()=>document.fonts.ready);
+  await fits();
+  assert.equal(await page.locator('#right .row').count(),3);
+  const repo='https://github.com/onerkoray/sql-witness';
+  assert.equal(await page.getAttribute('.kd-directory','href'),'https://oss.korayoner.dev/#sqlwitness');
+  assert.equal(await page.getAttribute('.kd-foot a[href*="github.com/onerkoray/sql-witness"]','href'),repo);
+  for(const url of [repo,repo+'/releases',repo+'/issues'])assert.equal(await page.locator('.project-links a[href="'+url+'"]').count(),1);
+  const delta=async()=>page.locator('#gap').textContent();
+  assert.equal(await delta(),'0');
+  if(width===1360)await page.screenshot({path:'target/homepage.png',fullPage:true});
+  await page.click('#auditPanel summary');
+  await page.waitForSelector('#effects tr');
+  assert.equal(await page.locator('#effects tr').count(),6);
+  assert.match(await page.textContent('#auditSummary'),/30 passed/);
+  assert.match(await page.textContent('#auditResult'),/1 \/ 500 → 0 \/ 0/);
+  await fits();
+  await page.click('#probe');assert.equal(await delta(),'+1');
+  assert.match(await page.textContent('#auditResult'),/1 \/ 501/);
+  assert.equal(await page.textContent('#sum2'),'1,252');
+  await page.click('#reset');assert.equal(await delta(),'0');
+  await page.click('[data-case=edge]');await page.click('#up');assert.equal(await delta(),'0');
+  await page.click('#probe');assert.equal(await delta(),'-507');
+  assert.equal(await page.inputValue('#amount'),'507');
+  assert.match(await page.textContent('#note'),/Trial 13/);
+  await page.click('#reset');assert.equal(await delta(),'0');
+  await page.click('[data-case=same]');await page.click('#probe');assert.equal(await delta(),'0');
+  assert.match(await page.textContent('#note'),/24/);
+  await page.click('[data-case=join]');await page.click('#lang');
+  assert.equal(await page.textContent('#sum1'),'1.250');
+  await page.click('#probe');assert.equal(await page.textContent('#sum1'),'1.251');
+  await fits();
+  if(width===390)await page.screenshot({path:'target/homepage-mobile.png',fullPage:true});
+  await page.click('#theme');
+  const theme=await page.getAttribute('html','data-theme');
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('#sum1').textContent==='1.250');
+  assert.equal(await page.getAttribute('html','data-theme'),theme);
+  await page.keyboard.press('/');assert.equal(await page.evaluate(()=>document.activeElement.id),'amount');
+  await page.click('#cli details:first-of-type summary');await page.click('#performance summary');
+  const durations=['sqlite','postgres'].flatMap(db=>JSON.parse(readFileSync('web/load-'+db+'.json')).workloads
+    .flatMap(w=>[w.serial_median_ms,w.parallel_median_ms].map(v=>Math.round(v)+' ms')));
+  assert.deepEqual(await page.locator('#load-body td').allTextContents(),durations);
+  await page.click('#scale summary');
+  for(const db of ['postgres','sqlite']){
+    const result=JSON.parse(readFileSync('web/scale-'+db+'.json'));
+    await page.click('[data-engine="'+db+'"]');
+    assert.equal(await page.getAttribute('[data-engine="'+db+'"]','aria-pressed'),'true');
+    const actual=await page.locator('#scale-chart meter').evaluateAll(els=>els.map(e=>e.value));
+    assert.deepEqual(actual,[result.primary_only.median_ms,result.indexed.median_ms,...result.parallel.map(w=>w.median_ms)]);
+    assert.match(await page.textContent('#rate'),/istek\/sn/);
+    await fits();
+  }
+  if(width===390)await page.locator('#scale').screenshot({path:'target/scale-mobile.png'});
+  await page.click('#postgres summary');
+  assert.match(await page.textContent('#pgCommand'),/postgres --host db.example.org/);
+  assert.match(await page.textContent('[data-t=pgIntro]'),/salt okunur/);
+  assert.equal(await page.locator('#postgres a[download]').count(),2);
+  await page.click('#evidence details:last-child summary');await fits();
+  assert.equal(await page.locator('[data-t]').evaluateAll(els=>els.every(e=>e.textContent.trim().length>0)),true);
+  const links=await page.evaluate(()=>[...document.querySelectorAll('[href],[src]')].map(e=>e.href||e.src).filter(s=>typeof s==='string'&&s.startsWith('file:')));
+  for(const url of links)assert(existsSync(new URL(url)),url);
+  if(width===1360){
+   for(const selector of ['.download','#source']){
+    const pending=page.waitForEvent('download');await page.click(selector);
+    const d=await pending;assert.equal(await d.failure(),null);assert(d.suggestedFilename().startsWith('SQL-Witness-'+version+'-'));
+   }
+  }
+  await page.click('.lineage-link');
+  await page.waitForSelector('#lin-cell option',{state:'attached'});
+  assert.equal(await page.locator('#lin-cell option').count(),2);
+  await page.selectOption('#lin-cell','1');
+  assert.equal(await page.locator('.lin-branch li').count(),6);
+  assert.deepEqual(await page.locator('.lin-path').allTextContents(),['orders.amount → SUM → total','orders.amount → SUM → total']);
+  assert.match(await page.textContent('.lin-side:last-child .lin-ctrl'), /labels.order_id → = → JOIN/);
+  assert.match(await page.textContent('#lin-change'),/farklı/);
+  assert.match(await page.textContent('#lin-panels'),/Birlikte çıkarılan 3/);
+  if(width===1360||width===390)await page.locator('#lineage').screenshot({path:'target/lineage-'+width+'.png'});
+  await fits();
+  await page.selectOption('#lin-source',{label:'orders · [102]'});
+  assert.equal(await page.locator('.lin-branch li').count(),1);
+  assert.match(await page.textContent('#lin-panels'),/1250 → 750/);
+  await page.selectOption('#lin-cell','0');
+  assert.match(await page.textContent('#lin-panels'),/3 → 2/);
+  await page.selectOption('#lin-source','');
+  await fits();
+  assert.equal(await page.locator('details').count(),7);
+  await page.locator('details summary').last().click();await fits();
+  await page.goto(pathToFileURL('web/lineage.html').href+'#lineage');
+  assert.equal(await page.locator('#lin-cell option').count(),1);
+  assert.deepEqual(await page.locator('.lin-path').allTextContents(),Array(2).fill('orders.amount → * → net.fee → SUM → total'));
+  assert.match(await page.textContent('#lin-panels'),/orders.id → net.id → = → JOIN/);
+  await fits();
+  if(width===1360)await page.locator('#lineage').screenshot({path:'target/cte.png'});
+  await page.goto(pathToFileURL('web/index.html').href);
+  assert.match(await page.textContent('[data-t=windowLink]'),/Aynı bakiye/);
+  await page.click('a[data-t=windowLink]');
+  assert.equal(await page.locator('.lin-window span').count(),8);
+  assert.equal(await page.locator('.lin-path').count(),4);
+  assert.match(await page.textContent('.lin-side:first-child .lin-window'),/ORDER BY ASC/);
+  assert.match(await page.textContent('.lin-side:last-child .lin-window'),/ORDER BY DESC/);
+  assert.match(await page.textContent('#lin-change'),/Pencere sıralaması değişti/);
+  assert.deepEqual(await page.locator('.lin-node strong').allTextContents(),['1000','1000']);
+  await fits();
+  if(width===1360||width===390)await page.locator('#lineage').screenshot({path:'target/window-'+width+'.png'});
+  assert.equal(await page.locator('.lin-side:first-child .lin-candidates button').count(),2);
+  assert.equal(await page.locator('.lin-side:last-child .lin-candidates button').count(),3);
+  await page.locator('.lin-candidates button').filter({hasText:'[104]'}).click();
+  assert.equal(await page.locator('.lin-candidates button[aria-pressed=true]').count(),1);
+  assert.equal(await page.locator('.lin-branch li').count(),1);
+  assert.match(await page.textContent('.lin-side:last-child .lin-branch'),/1000 → 1250/);
+  await fits();
+  await page.goto(pathToFileURL('web/index.html').href);
+  await page.click('a[data-t=stageLink]');
+  assert.match(await page.textContent('#lin-scope'),/4 kayıt odak/);
+  assert.match(await page.textContent('#lin-note'),/PostgreSQL/);
+  const refund=page.locator('.lin-candidates button').filter({hasText:'[104]'});
+  await refund.click();
+  assert.equal(await page.locator('.lin-branch li').count(),1);
+  assert.match(await page.textContent('.lin-side:last-child'),/1000 → 1250/);
+  await refund.press('Enter');
+  assert.equal(await page.locator('.lin-branch li').count(),5);
+  await fits();
+  await page.goto(pathToFileURL('web/index.html').href);
+  await page.click('[data-sale="60"]');
+  assert.equal(await page.textContent('#sale-new'),'50');
+  await page.click('[data-sale="40"]');
+  assert.equal(await page.textContent('#sale-old'),'40');
+  assert.equal(await page.textContent('#sale-new'),'40');
+  assert.match(await page.textContent('#sale-status'),/Fark 0/);
+  await page.click('[data-sale="25"]');
+  assert.match(await page.textContent('#sale-status'),/yeterli/);
+  await page.click('#sale-reset');
+  assert.equal(await page.textContent('#sale-new'),'110');
+  for(const suffix of ['','-postgres']){
+    await page.click('a[href="causes'+suffix+'.html#lineage"]');
+    assert.match(await page.textContent('#causal-title'),/2 kayıt/);
+    assert.equal(await page.locator('#causal-solution option').count(),4);
+    assert.equal(await page.locator('.causal-record').count(),4);
+    assert.match(await page.textContent('#causal-replay strong'),/140 → 40/);
+    await page.selectOption('#causal-solution',{index:1});
+    assert.match(await page.textContent('#causal-replay strong'),/140 → 55/);
+    await fits();
+    if(!suffix && (width===390||width===1360))await page.locator('#causes').screenshot({path:'target/causes-'+width+'.png'});
+    await page.selectOption('#lin-source',{index:1});
+    assert.equal(await page.locator('.causal-record').count(),1);
+    await page.goto(pathToFileURL('web/index.html').href);
+    assert.match(await page.textContent('#effects-title'),/hücreleri/);
+    await page.click('a[href="effects'+suffix+'.html#lineage"]');
+    const trial=page.locator('#lin-trial');
+    const options=await trial.locator('option').allTextContents();
+    assert.equal(options.length,4);
+    await trial.selectOption({index:options.findIndex(t=>t.includes('[1]')&&t.includes('125'))});
+    const rows=i=>page.locator('#lin-results article').nth(i).locator('.lin-impact-row');
+    assert.equal(await rows(0).count(),6);
+    assert.equal(await rows(1).count(),3);
+    assert.match(await rows(0).last().textContent(),/230 → 255/);
+    await fits();
+    if(!suffix && (width===1360||width===390))await page.locator('#lin-impact').screenshot({path:'target/impact-'+width+'.png'});
+    await page.selectOption('#lin-source',{index:1});
+    assert.equal(await trial.locator('option').count(),2);
+    await page.goto(pathToFileURL('web/index.html').href);
+    await page.click('a[href="sets'+suffix+'.html#lineage"]');
+    const choices=await trial.locator('option').allTextContents();
+    await trial.selectOption({index:choices.findIndex(t=>t.includes('[81]'))});
+    assert.match(await rows(0).first().textContent(),/50 → Hücre yok/);
+    assert.match(await rows(1).first().textContent(),/Hücre yok → 50/);
+    assert.match(await page.textContent('.lin-side:first-child .lin-candidates'),/INTERSECT/);
+    assert.match(await page.textContent('.lin-side:last-child .lin-candidates'),/EXCEPT/);
+    await fits();
+    await page.goto(pathToFileURL('web/index.html').href);
+  }
+  for(const report of ['tree','tree-postgres']){
+    assert.match(await page.textContent('#tree-title'),/300/);
+    await page.click('a[href="'+report+'.html#lineage"]');
+    await fits();
+    assert.deepEqual(await page.locator('.lin-node strong').allTextContents(),['300','300']);
+    assert.equal(await page.locator('.lin-side:first-child .lin-candidates button').count(),3);
+    assert.equal(await page.locator('.lin-side:last-child .lin-candidates button').count(),5);
+    for(const side of await page.locator('.lin-candidates').allTextContents()){
+      assert.match(side,/özyinelemeli CTE/);
+      assert.match(side,/GROUP BY \+ pencere/);
+    }
+    if(width===1360 && report==='tree')await page.locator('#lineage').screenshot({path:'target/tree-1360.png'});
+    await page.locator('.lin-candidates button').filter({hasText:'[40]'}).click();
+    assert.equal(await page.locator('.lin-branch li').count(),1);
+    assert.match(await page.textContent('.lin-side:last-child'),/300 → 230/);
+    await fits();
+    await page.goto(pathToFileURL('web/index.html').href);
+  }
+  for(const report of ['focus','postgres-focus']){
+    assert.match(await page.textContent('#focus-title'),/üç kayıt/);
+    await page.click('a[href="'+report+'.html#lineage"]');
+    await fits();
+    assert.match(await page.textContent('#lin-scope'),/3 kayıt odak anahtarından/);
+    assert.equal(await page.locator('.lin-branch li').count(),4);
+    if(report==='postgres-focus'){
+      assert.match(await page.textContent('#lin-note'),/Veritabanı değişmedi/);
+      if(width===1360||width===390)await page.locator('#lineage').screenshot({path:'target/pg-focus-'+width+'.png'});
+    }
+    const index=await page.locator('#lin-source option').evaluateAll(opts=>opts.find(o=>o.textContent.includes('100001')).value);
+    await page.selectOption('#lin-source',index);
+    assert.equal(await page.locator('.lin-branch li').count(),1);
+    assert.match(await page.textContent('.lin-side:first-child'),/1000 → 600/);
+    await fits();
+    await page.goto(pathToFileURL('web/index.html').href);
+  }
+  await page.click('a[data-t=report]');await page.waitForSelector('#kind');
+  await page.selectOption('#kind','summary_changed');assert.equal(await page.locator('details:visible').count(),0);
+  await page.selectOption('#kind','contribution_changed');assert.equal(await page.locator('details:visible').count(),1);
+  await page.fill('#search','absent');assert.equal(await page.locator('details:visible').count(),0);
+  await fits();await page.close();console.log('PASS',width);
+ }
+ assert.deepEqual(errors,[]);
+} finally {await browser.close()}

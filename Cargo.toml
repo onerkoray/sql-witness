@@ -1,0 +1,28 @@
+[package]
+name = "sql-witness"
+version = "0.13.0"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+description = "Trace and explain result differences between SQLite and PostgreSQL queries"
+license = "MIT"
+homepage = "https://sqlwitness.korayoner.dev/"
+repository = "https://github.com/onerkoray/sql-witness"
+
+[features]
+default = ["bundled"]
+bundled = ["rusqlite/bundled"]
+
+[dependencies]
+postgres = "0.19.15"
+rustls = { version = "0.23.48", default-features = false, features = ["std", "tls12", "ring"] }
+tokio-postgres-rustls = { version = "0.14", features = ["ring", "webpki-roots"] }
+anyhow = "1"
+clap = { version = "4", default-features = false, features = ["derive", "std", "help", "usage", "error-context", "suggestions"] }
+rusqlite = { version = "0.43", features = ["backup", "hooks", "extra_check", "column_metadata"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlparser = { version = "=0.53.0", default-features = false, features = ["std"] }
+
+[lints.rust]
+unsafe_code = "forbid"

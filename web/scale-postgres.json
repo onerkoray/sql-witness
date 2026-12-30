@@ -1,0 +1,73 @@
+{
+  "engine": "sql-witness 0.13.0",
+  "database": "PostgreSQL 19.0",
+  "scope": "local_synthetic",
+  "rows": 2000000,
+  "groups": 500000,
+  "partitions": 256,
+  "focus": [
+    144,
+    250000
+  ],
+  "verified_runs": 32,
+  "source_unchanged": true,
+  "candidates": 12,
+  "primary_only": {
+    "ms": [
+      3452.95,
+      3243.88,
+      3078.44
+    ],
+    "median_ms": 3243.88
+  },
+  "indexed": {
+    "ms": [
+      252.68,
+      260.47,
+      221.17
+    ],
+    "median_ms": 252.68
+  },
+  "parallel": [
+    {
+      "workers": 4,
+      "ms": [
+        311.35,
+        312.6,
+        319.0,
+        310.39,
+        287.95,
+        379.3,
+        294.88,
+        287.64
+      ],
+      "median_ms": 310.87,
+      "max_ms": 379.3,
+      "requests_per_second": 11.43
+    },
+    {
+      "workers": 8,
+      "ms": [
+        385.67,
+        401.93,
+        429.93,
+        407.31,
+        396.94,
+        409.96,
+        417.95,
+        391.88,
+        598.62,
+        497.01,
+        578.72,
+        575.92,
+        559.93,
+        546.8,
+        496.58,
+        543.99
+      ],
+      "median_ms": 463.25,
+      "max_ms": 598.62,
+      "requests_per_second": 15.53
+    }
+  ]
+}

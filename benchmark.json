@@ -1,0 +1,227 @@
+{
+  "engine": "sql-witness 0.13.0",
+  "platform": "Windows AMD64",
+  "mixed_key_groups": 250,
+  "seed": 925,
+  "boundaries": [
+    {
+      "edge": 501,
+      "radius_1": true,
+      "radius_12": true
+    },
+    {
+      "edge": 499,
+      "radius_1": true,
+      "radius_12": true
+    },
+    {
+      "edge": 502,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 498,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 503,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 497,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 504,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 496,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 505,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 495,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 506,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 494,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 507,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 493,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 508,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 492,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 509,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 491,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 510,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 490,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 511,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 489,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 512,
+      "radius_1": false,
+      "radius_12": true
+    },
+    {
+      "edge": 488,
+      "radius_1": false,
+      "radius_12": true
+    }
+  ],
+  "matching_controls": 3,
+  "workloads": [
+    {
+      "rows_per_side": 100000,
+      "key": "printf('%096d',id)",
+      "buffered": {
+        "runs": [
+          {
+            "ms": 238.58,
+            "peak_mib": 47.14
+          },
+          {
+            "ms": 243.24,
+            "peak_mib": 47.13
+          },
+          {
+            "ms": 225.01,
+            "peak_mib": 47.11
+          },
+          {
+            "ms": 238.86,
+            "peak_mib": 47.13
+          }
+        ],
+        "median_ms": 238.72,
+        "median_peak_mib": 47.13
+      },
+      "ordered": {
+        "runs": [
+          {
+            "ms": 113.8,
+            "peak_mib": 7.45
+          },
+          {
+            "ms": 105.45,
+            "peak_mib": 7.44
+          },
+          {
+            "ms": 105.41,
+            "peak_mib": 7.43
+          },
+          {
+            "ms": 102.55,
+            "peak_mib": 7.42
+          }
+        ],
+        "median_ms": 105.43,
+        "median_peak_mib": 7.4350000000000005
+      }
+    },
+    {
+      "rows_per_side": 1000000,
+      "key": "id",
+      "buffered": {
+        "runs": [
+          {
+            "ms": 824.69,
+            "peak_mib": 186.98
+          },
+          {
+            "ms": 864.72,
+            "peak_mib": 187.0
+          },
+          {
+            "ms": 957.3,
+            "peak_mib": 187.0
+          },
+          {
+            "ms": 838.64,
+            "peak_mib": 187.0
+          }
+        ],
+        "median_ms": 851.68,
+        "median_peak_mib": 187.0
+      },
+      "ordered": {
+        "runs": [
+          {
+            "ms": 357.75,
+            "peak_mib": 8.68
+          },
+          {
+            "ms": 345.92,
+            "peak_mib": 8.68
+          },
+          {
+            "ms": 355.08,
+            "peak_mib": 8.69
+          },
+          {
+            "ms": 357.68,
+            "peak_mib": 8.68
+          }
+        ],
+        "median_ms": 356.38,
+        "median_peak_mib": 8.68
+      }
+    }
+  ]
+}

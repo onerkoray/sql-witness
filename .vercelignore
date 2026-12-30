@@ -1,0 +1,8 @@
+target/
+node_modules/
+.env*
+*.zip
+*.sqlite*
+*.db
+oss-preview/
+web/downloads/

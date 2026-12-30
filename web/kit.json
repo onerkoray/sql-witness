@@ -1,0 +1,12 @@
+{
+  "id": "sqlwitness",
+  "offline": true,
+  "title": "SQL Witness · Compare the rows behind a total",
+  "description": "Compare two SQL queries in SQLite or PostgreSQL. Trace a result to its source records and find the smallest set of selected records that explains a difference.",
+  "note": "The example runs on your device.",
+  "csp": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'",
+  "brand_href": "index.html",
+  "repo": "onerkoray/sql-witness",
+  "licence": "MIT",
+  "tagline": "compare the rows behind a total"
+}

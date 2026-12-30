@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sqlwitness.korayoner.dev/sitemap.xml
