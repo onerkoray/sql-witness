@@ -1,6 +1,6 @@
 # SQL Witness · 1.0 yol haritası
 
-0.16.0 sürüm adayı · Windows x64 ve kaynak kodu
+0.16.0 kararlı sürüm · Windows x64 ve kaynak kodu
 
 **Ürün kararı** — İlk kullanıcı, bir SQL raporunun eski ve yeni sürümünü inceleyen geliştirici. Ürün, aynı toplamı veren iki sorgu arasında değişen kayıtları gösterecek. Mümkünse sonucu ayıran tek hücrelik bir değişikliği tekrar çalıştırarak doğrulayacak.
 

@@ -54,7 +54,7 @@
 <a class="download btn" href="downloads/SQL-Witness-0.16.0-Windows-x64.zip" download><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 1v12m-5-5 5 5 5-5M2 13v4h16v-4"/></svg><span data-t="download">Windows x64</span> <small>v0.16.0</small></a></div>
 <section id="impact-preview" aria-labelledby="impact-title">
 <div class="trace-head">
-<div class="impact-title"><h2 id="impact-title" data-t="impactTitle">Cross-query impact</h2><span data-t="devLabel">0.16.0</span></div>
+<div class="impact-title"><h2 id="impact-title" data-t="impactTitle">Cross-query impact</h2><a id="release-link" href="https://github.com/onerkoray/sql-witness/releases/tag/v0.16.0" data-t="releaseLink">v0.16.0 ↗</a></div>
 <div class="trace-options">
 <button data-event="update" aria-pressed="true" data-t="updateAmount">Update amount</button>
 <button data-event="label" aria-pressed="false" data-t="addLabel">Add label</button>
@@ -79,7 +79,7 @@
 <a href="https://github.com/onerkoray/sql-witness/blob/v0.16.0/IZLEME.md#postgresql" data-t="devGuide">Tracking guide ↗</a>
 </div></section>
 <details id="track-how">
-<summary data-t="trackHow">How incremental tracking works in PostgreSQL and SQLite</summary>
+<summary data-t="trackHow">How tracking works with PostgreSQL WAL, triggers and SQLite</summary>
 <div>
 <section><h3>PostgreSQL · WAL</h3>
 <p data-t="walNote">Read committed changes from a dedicated pgoutput slot. With --ack-wal, the slot advances after the local checkpoint is saved.</p>

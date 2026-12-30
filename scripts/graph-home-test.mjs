@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 export async function checkGraph(page,width,offline=false){
  const fits=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Overflow at '+width);
+ const {repo,binaryTag}=JSON.parse(readFileSync('scripts/project.json'));
+ assert.equal(await page.getAttribute('#release-link','href'),'https://github.com/'+repo+'/releases/tag/'+binaryTag);
+ assert.equal(await page.textContent('#release-link'),binaryTag+' ↗');
  const times=JSON.parse(readFileSync('parallel-validation.json'));
  const fmt=n=>n.toLocaleString('tr',{minimumFractionDigits:2,maximumFractionDigits:2});
  await page.waitForSelector('#trace-sources button');

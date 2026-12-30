@@ -1,6 +1,6 @@
 # SQL Witness 0.16.0 · Sürüm notları
 
-Bu paket kararlı yayın için hazırlanmış bir adaydır. [GitHub sürümleri](https://github.com/onerkoray/sql-witness/releases) yayımlanmış paketleri gösterir.
+[0.16.0 kararlı sürümü](https://github.com/onerkoray/sql-witness/releases/tag/v0.16.0) · [Canlı örnek](https://sqlwitness.korayoner.dev/#impact-preview) · [Açık kaynak dizini](https://oss.korayoner.dev/#sqlwitness)
 
 ## Yenilikler
 

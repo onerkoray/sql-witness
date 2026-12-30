@@ -1,6 +1,6 @@
 # SQL Witness · 0.16.0
 
-[**0.16.0 sürüm adayı ve geçiş notları**](SURUM-0.16.0.md)
+[**0.16.0 kararlı sürüm ve geçiş notları**](SURUM-0.16.0.md)
 
 [Artımlı izleme](IZLEME.md) ile değişen tablolara bağlı sorguları yeniden hesapla. PostgreSQL için [WAL](IZLEME.md#wal) veya tetikleyici günlüğü kullanabilirsin. [Sekiz yazıcılı deney](wal-validation.json) ve [milyonluk taramalar](web/impact-validation.json) yerel sentetik verilerle doğrulanır. [Son yayımlanmış sürüm](https://github.com/onerkoray/sql-witness/releases/latest).
 
