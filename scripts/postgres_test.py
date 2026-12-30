@@ -60,7 +60,7 @@ def exercise(exe, bindir, openssl, folder, docker):
     cluster = folder / "data"
     admin = secrets.token_urlsafe(36)
     reader = secrets.token_urlsafe(36)
-    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PG", "SQL_WITNESS_PG"))}
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PG", "SQL_WITNESS_PG", "SQL_WITNESS_WAL"))}
 
     def cmd(*argv, sql=None, password=None, cwd=folder):
         result = subprocess.run(argv, input=sql.encode() if sql else None, cwd=cwd, timeout=55,

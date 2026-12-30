@@ -63,6 +63,8 @@ const impactDemo=(()=>{
    paths.append(path);
   }
   describe();
+  const wal=impactData.wal;
+  el('wal-timing').textContent=t('Local test · ','Yerel test · ')+wal.writers+t(' writers · ',' yazıcı · ')+wal.events.toLocaleString(lang)+t(' changes · ',' değişiklik · ')+ms(wal.elapsed_ms)+t(' · matched full refresh',' · tam hesaplamayla eşleşti');
   const local=impactData.sqliteTrack;
   el('local-timing').textContent=t('SQLite · two million sales · first run ','SQLite · iki milyon satış · ilk ölçüm ')+ms(local.baseline.elapsed_ms)+t(' · unchanged ',' · veri değişmediğinde ')+ms(local.unchanged.elapsed_ms);
   el('impact-context').textContent=journal.server+t(' · local synthetic run · first run ',' · yerel sentetik deney · ilk ölçüm ')+ms(runs.baseline.elapsed_ms)+t(' · selected run ',' · seçili ölçüm ')+ms(run.elapsed_ms);

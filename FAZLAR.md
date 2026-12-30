@@ -1,6 +1,6 @@
 # SQL Witness · 1.0 yol haritası
 
-30 Aralık 2026 · Kararlı sürüm 0.15.0 · Windows x64 ve kaynak kodu
+0.16.0 sürüm adayı · Windows x64 ve kaynak kodu
 
 **Ürün kararı** — İlk kullanıcı, bir SQL raporunun eski ve yeni sürümünü inceleyen geliştirici. Ürün, aynı toplamı veren iki sorgu arasında değişen kayıtları gösterecek. Mümkünse sonucu ayıran tek hücrelik bir değişikliği tekrar çalıştırarak doğrulayacak.
 
@@ -59,6 +59,11 @@ Doğrudan TLS bağlantısı, salt okunur tekrarlanabilir işlem, JSONL ile eşle
 | Tekrar kullanım | İkinci bir gerçek kod incelemesinde aracın gönüllü kullanımı |
 
 Kontrol grubu, aynı sorguları GROUP BY ile sayıp trueup ile inceleyen ekipten oluşabilir. Öğrenme etkisini azaltmak için vaka sırasını değiştir. Pilotta kayıt içeriklerini toplama. Ekip bazında süre ve sonuç yeterli.
+
+## Artımlı takip · 0.16.0
+
+- SQLite içerik özetleri, PostgreSQL tetikleyici günlüğü ve ayrı bir pgoutput yuvası üzerinden değişen tabloları izle. [Kurulum ve sınırlamalar](IZLEME.md).
+- [Yazma deneyi](wal-validation.json) tamamlanan işlemleri, geri almayı, çakışan güncellemeleri ve tam hesaplama eşitliğini denetler. Canlı trafik ve uzun süreli disk kullanımı pilotta ayrıca ölçülmelidir.
 
 ## Faz 8 · Yayın denetimi
 

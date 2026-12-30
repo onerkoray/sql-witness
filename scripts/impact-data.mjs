@@ -1,7 +1,11 @@
 // Keep the offline preview tied to checked, synthetic CLI output.
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
-const {pg,journal,sqlite,sqliteTrack}=JSON.parse(readFileSync('web/impact-validation.json','utf8'));
+const {pg,journal,sqlite,sqliteTrack,wal}=JSON.parse(readFileSync('web/impact-validation.json','utf8'));
+assert.deepEqual(wal,JSON.parse(readFileSync('wal-validation.json','utf8')));
+assert.equal(wal.engine,pg.engine);
+assert.equal(wal.replay_events,0);
+assert(wal.full_refresh_equal && wal.writers===8 && wal.events===64000);
 assert.equal(pg.pool,2_000_000);
 assert.equal(journal.orders,pg.pool);
 assert.equal(pg.engine,journal.engine);
@@ -24,6 +28,6 @@ for(const [name,cells,executed] of [['update',3,3],['label',1,1],['noop',0,3],['
  assert.deepEqual(run.queries.map(q=>q.name),['amounts','regional','overview','tags']);
  assert.equal(run.queries.reduce((n,q)=>n+q.delta.changed_cells,0),cells);
 }
-const js='const impactData = '+JSON.stringify({pg,journal,sqlite,sqliteTrack}).replaceAll('<','\\u003c')+';\n';
+const js='const impactData = '+JSON.stringify({pg,journal,sqlite,sqliteTrack,wal}).replaceAll('<','\\u003c')+';\n';
 if(process.argv.includes('--write'))writeFileSync('web/impact-data.js',js);
 else assert.equal(readFileSync('web/impact-data.js','utf8').trim(),js.trim(),'Regenerate with node scripts/impact-data.mjs --write');

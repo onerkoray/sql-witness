@@ -1,5 +1,5 @@
 {
-  "engine": "sql-witness 0.15.0",
+  "engine": "sql-witness 0.16.0",
   "data": "examples/causes.sql",
   "seeds": 100,
   "permutations": 512,

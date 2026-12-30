@@ -1,6 +1,6 @@
 [
   {
-    "engine": "sql-witness 0.15.0",
+    "engine": "sql-witness 0.16.0",
     "server": "PostgreSQL 19.0",
     "tls_verified": true,
     "untrusted_ca_rejected": true,
@@ -18,6 +18,528 @@
     "record_effects": 34,
     "correlated": true,
     "set_operations": true,
+    "wal": {
+      "server": "PostgreSQL 19.0",
+      "scope": "local_synthetic",
+      "writers": 2,
+      "commits": 20,
+      "events": 80,
+      "rollbacks": 2,
+      "polls": 2,
+      "elapsed_ms": 411.25,
+      "events_per_second": 194.53,
+      "full_refresh_equal": true,
+      "replay_events": 0,
+      "failed_read_preserved": true,
+      "external_advance_rejected": true,
+      "incomplete_publication_rejected": true
+    },
+    "journal": {
+      "engine": "sql-witness 0.16.0",
+      "server": "PostgreSQL 19.0",
+      "scope": "local_synthetic",
+      "orders": 3,
+      "scenarios": {
+        "baseline": {
+          "affected": 0,
+          "changed_cells": 0,
+          "changed_tables": [],
+          "cursor": 0,
+          "events": 0,
+          "executed": 4,
+          "generation": 1,
+          "lineage_changed": false,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "baseline"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "baseline"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "baseline"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "baseline"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 0,
+          "schema_version": 1,
+          "elapsed_ms": 172.5
+        },
+        "unchanged": {
+          "affected": 0,
+          "changed_cells": 0,
+          "changed_tables": [],
+          "cursor": 0,
+          "events": 0,
+          "executed": 0,
+          "generation": 2,
+          "lineage_changed": false,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "reused"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 4,
+          "schema_version": 1,
+          "elapsed_ms": 174.46
+        },
+        "update": {
+          "affected": 3,
+          "changed_cells": 3,
+          "changed_tables": [
+            "public.orders"
+          ],
+          "cursor": 1,
+          "events": 1,
+          "executed": 3,
+          "generation": 4,
+          "lineage_changed": true,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "amount": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "amount"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "affected"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "sales": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "sales"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "affected"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "total": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "total"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "affected"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "reused"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 1,
+          "schema_version": 1,
+          "elapsed_ms": 101.67
+        },
+        "noop": {
+          "affected": 0,
+          "changed_cells": 0,
+          "changed_tables": [
+            "public.orders"
+          ],
+          "cursor": 2,
+          "events": 1,
+          "executed": 3,
+          "generation": 5,
+          "lineage_changed": true,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "unchanged"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "unchanged"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "unchanged"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "reused"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 1,
+          "schema_version": 1,
+          "elapsed_ms": 94.15
+        },
+        "label": {
+          "affected": 1,
+          "changed_cells": 1,
+          "changed_tables": [
+            "public.labels"
+          ],
+          "cursor": 3,
+          "events": 1,
+          "executed": 1,
+          "generation": 6,
+          "lineage_changed": true,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "uses": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "uses"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "affected"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 3,
+          "schema_version": 1,
+          "elapsed_ms": 91.12
+        }
+      },
+      "gap_rejected": true,
+      "stream_reset_rejected": true,
+      "rollback_excluded": true,
+      "disabled_trigger_rejected": true,
+      "failed_read_preserved_cursor": true,
+      "truncate_observed": true
+    },
     "causal": {
       "minimum_size": 2,
       "solutions": 4,
@@ -70,7 +592,7 @@
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 2534.45
+      "elapsed_ms": 4125.0
     },
     "parallel_snapshot_equal": true,
     "stage_rows": 10005,
@@ -82,10 +604,29 @@
     "expression_paths": true,
     "column_lineage": true,
     "empty_type_check": true,
-    "partial_output_rejected": true
+    "partial_output_rejected": true,
+    "wal_load": {
+      "engine": "sql-witness 0.16.0",
+      "server": "PostgreSQL 19.0",
+      "scope": "local_synthetic",
+      "writers": 8,
+      "late_commit_checked": true,
+      "hot_key_commits": 400,
+      "commits": 4000,
+      "events": 64000,
+      "rollbacks": 8,
+      "polls": 4,
+      "elapsed_ms": 7686.75,
+      "events_per_second": 8326.01,
+      "full_refresh_equal": true,
+      "replay_events": 0,
+      "failed_read_preserved": true,
+      "external_advance_rejected": true,
+      "incomplete_publication_rejected": true
+    }
   },
   {
-    "engine": "sql-witness 0.15.0",
+    "engine": "sql-witness 0.16.0",
     "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
     "tls_verified": true,
     "untrusted_ca_rejected": true,
@@ -103,6 +644,528 @@
     "record_effects": 34,
     "correlated": true,
     "set_operations": true,
+    "wal": {
+      "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
+      "scope": "local_synthetic",
+      "writers": 2,
+      "commits": 20,
+      "events": 80,
+      "rollbacks": 2,
+      "polls": 3,
+      "elapsed_ms": 354.19,
+      "events_per_second": 225.87,
+      "full_refresh_equal": true,
+      "replay_events": 0,
+      "failed_read_preserved": true,
+      "external_advance_rejected": true,
+      "incomplete_publication_rejected": true
+    },
+    "journal": {
+      "engine": "sql-witness 0.16.0",
+      "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
+      "scope": "local_synthetic",
+      "orders": 3,
+      "scenarios": {
+        "baseline": {
+          "affected": 0,
+          "changed_cells": 0,
+          "changed_tables": [],
+          "cursor": 0,
+          "events": 0,
+          "executed": 4,
+          "generation": 1,
+          "lineage_changed": false,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "baseline"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "baseline"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "baseline"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "baseline"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 0,
+          "schema_version": 1,
+          "elapsed_ms": 68.16
+        },
+        "unchanged": {
+          "affected": 0,
+          "changed_cells": 0,
+          "changed_tables": [],
+          "cursor": 0,
+          "events": 0,
+          "executed": 0,
+          "generation": 2,
+          "lineage_changed": false,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "reused"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 4,
+          "schema_version": 1,
+          "elapsed_ms": 50.09
+        },
+        "update": {
+          "affected": 3,
+          "changed_cells": 3,
+          "changed_tables": [
+            "public.orders"
+          ],
+          "cursor": 1,
+          "events": 1,
+          "executed": 3,
+          "generation": 4,
+          "lineage_changed": true,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "amount": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "amount"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "affected"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "sales": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "sales"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "affected"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "total": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "total"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "affected"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "reused"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 1,
+          "schema_version": 1,
+          "elapsed_ms": 74.08
+        },
+        "noop": {
+          "affected": 0,
+          "changed_cells": 0,
+          "changed_tables": [
+            "public.orders"
+          ],
+          "cursor": 2,
+          "events": 1,
+          "executed": 3,
+          "generation": 5,
+          "lineage_changed": true,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "unchanged"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "unchanged"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "unchanged"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "reused"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 1,
+          "schema_version": 1,
+          "elapsed_ms": 65.17
+        },
+        "label": {
+          "affected": 1,
+          "changed_cells": 1,
+          "changed_tables": [
+            "public.labels"
+          ],
+          "cursor": 3,
+          "events": 1,
+          "executed": 1,
+          "generation": 6,
+          "lineage_changed": true,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "uses": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "uses"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "affected"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 3,
+          "schema_version": 1,
+          "elapsed_ms": 52.21
+        }
+      },
+      "gap_rejected": true,
+      "stream_reset_rejected": true,
+      "rollback_excluded": true,
+      "disabled_trigger_rejected": true,
+      "failed_read_preserved_cursor": true,
+      "truncate_observed": true
+    },
     "causal": {
       "minimum_size": 2,
       "solutions": 4,
@@ -155,7 +1218,7 @@
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 3886.53
+      "elapsed_ms": 6534.95
     },
     "parallel_snapshot_equal": true,
     "stage_rows": 10005,
@@ -167,10 +1230,29 @@
     "expression_paths": true,
     "column_lineage": true,
     "empty_type_check": true,
-    "partial_output_rejected": true
+    "partial_output_rejected": true,
+    "wal_load": {
+      "engine": "sql-witness 0.16.0",
+      "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
+      "scope": "local_synthetic",
+      "writers": 8,
+      "late_commit_checked": true,
+      "hot_key_commits": 400,
+      "commits": 4000,
+      "events": 64000,
+      "rollbacks": 8,
+      "polls": 19,
+      "elapsed_ms": 8768.25,
+      "events_per_second": 7299.06,
+      "full_refresh_equal": true,
+      "replay_events": 0,
+      "failed_read_preserved": true,
+      "external_advance_rejected": true,
+      "incomplete_publication_rejected": true
+    }
   },
   {
-    "engine": "sql-witness 0.15.0",
+    "engine": "sql-witness 0.16.0",
     "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
     "tls_verified": true,
     "untrusted_ca_rejected": true,
@@ -188,6 +1270,528 @@
     "record_effects": 34,
     "correlated": true,
     "set_operations": true,
+    "wal": {
+      "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
+      "scope": "local_synthetic",
+      "writers": 2,
+      "commits": 20,
+      "events": 80,
+      "rollbacks": 2,
+      "polls": 3,
+      "elapsed_ms": 328.84,
+      "events_per_second": 243.28,
+      "full_refresh_equal": true,
+      "replay_events": 0,
+      "failed_read_preserved": true,
+      "external_advance_rejected": true,
+      "incomplete_publication_rejected": true
+    },
+    "journal": {
+      "engine": "sql-witness 0.16.0",
+      "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
+      "scope": "local_synthetic",
+      "orders": 3,
+      "scenarios": {
+        "baseline": {
+          "affected": 0,
+          "changed_cells": 0,
+          "changed_tables": [],
+          "cursor": 0,
+          "events": 0,
+          "executed": 4,
+          "generation": 1,
+          "lineage_changed": false,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "baseline"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "baseline"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "baseline"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "baseline"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 0,
+          "schema_version": 1,
+          "elapsed_ms": 65.06
+        },
+        "unchanged": {
+          "affected": 0,
+          "changed_cells": 0,
+          "changed_tables": [],
+          "cursor": 0,
+          "events": 0,
+          "executed": 0,
+          "generation": 2,
+          "lineage_changed": false,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "reused"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 4,
+          "schema_version": 1,
+          "elapsed_ms": 63.08
+        },
+        "update": {
+          "affected": 3,
+          "changed_cells": 3,
+          "changed_tables": [
+            "public.orders"
+          ],
+          "cursor": 1,
+          "events": 1,
+          "executed": 3,
+          "generation": 4,
+          "lineage_changed": true,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "amount": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "amount"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "affected"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "sales": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "sales"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "affected"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "total": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "total"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "affected"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "reused"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 1,
+          "schema_version": 1,
+          "elapsed_ms": 97.68
+        },
+        "noop": {
+          "affected": 0,
+          "changed_cells": 0,
+          "changed_tables": [
+            "public.orders"
+          ],
+          "cursor": 2,
+          "events": 1,
+          "executed": 3,
+          "generation": 5,
+          "lineage_changed": true,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "unchanged"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "unchanged"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "unchanged"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "reused"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 1,
+          "schema_version": 1,
+          "elapsed_ms": 70.17
+        },
+        "label": {
+          "affected": 1,
+          "changed_cells": 1,
+          "changed_tables": [
+            "public.labels"
+          ],
+          "cursor": 3,
+          "events": 1,
+          "executed": 1,
+          "generation": 6,
+          "lineage_changed": true,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "uses": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "uses"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "affected"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 3,
+          "schema_version": 1,
+          "elapsed_ms": 59.99
+        }
+      },
+      "gap_rejected": true,
+      "stream_reset_rejected": true,
+      "rollback_excluded": true,
+      "disabled_trigger_rejected": true,
+      "failed_read_preserved_cursor": true,
+      "truncate_observed": true
+    },
     "causal": {
       "minimum_size": 2,
       "solutions": 4,
@@ -240,7 +1844,7 @@
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 3694.38
+      "elapsed_ms": 4447.96
     },
     "parallel_snapshot_equal": true,
     "stage_rows": 10005,
@@ -252,10 +1856,29 @@
     "expression_paths": true,
     "column_lineage": true,
     "empty_type_check": true,
-    "partial_output_rejected": true
+    "partial_output_rejected": true,
+    "wal_load": {
+      "engine": "sql-witness 0.16.0",
+      "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
+      "scope": "local_synthetic",
+      "writers": 8,
+      "late_commit_checked": true,
+      "hot_key_commits": 400,
+      "commits": 4000,
+      "events": 64000,
+      "rollbacks": 8,
+      "polls": 19,
+      "elapsed_ms": 8897.18,
+      "events_per_second": 7193.29,
+      "full_refresh_equal": true,
+      "replay_events": 0,
+      "failed_read_preserved": true,
+      "external_advance_rejected": true,
+      "incomplete_publication_rejected": true
+    }
   },
   {
-    "engine": "sql-witness 0.15.0",
+    "engine": "sql-witness 0.16.0",
     "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
     "tls_verified": true,
     "untrusted_ca_rejected": true,
@@ -273,6 +1896,528 @@
     "record_effects": 34,
     "correlated": true,
     "set_operations": true,
+    "wal": {
+      "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
+      "scope": "local_synthetic",
+      "writers": 2,
+      "commits": 20,
+      "events": 80,
+      "rollbacks": 2,
+      "polls": 3,
+      "elapsed_ms": 13047.07,
+      "events_per_second": 6.13,
+      "full_refresh_equal": true,
+      "replay_events": 0,
+      "failed_read_preserved": true,
+      "external_advance_rejected": true,
+      "incomplete_publication_rejected": true
+    },
+    "journal": {
+      "engine": "sql-witness 0.16.0",
+      "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
+      "scope": "local_synthetic",
+      "orders": 3,
+      "scenarios": {
+        "baseline": {
+          "affected": 0,
+          "changed_cells": 0,
+          "changed_tables": [],
+          "cursor": 0,
+          "events": 0,
+          "executed": 4,
+          "generation": 1,
+          "lineage_changed": false,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "baseline"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "baseline"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "baseline"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "baseline"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 0,
+          "schema_version": 1,
+          "elapsed_ms": 74.09
+        },
+        "unchanged": {
+          "affected": 0,
+          "changed_cells": 0,
+          "changed_tables": [],
+          "cursor": 0,
+          "events": 0,
+          "executed": 0,
+          "generation": 2,
+          "lineage_changed": false,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "reused"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 4,
+          "schema_version": 1,
+          "elapsed_ms": 47.11
+        },
+        "update": {
+          "affected": 3,
+          "changed_cells": 3,
+          "changed_tables": [
+            "public.orders"
+          ],
+          "cursor": 1,
+          "events": 1,
+          "executed": 3,
+          "generation": 4,
+          "lineage_changed": true,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "amount": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "amount"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "affected"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "sales": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "sales"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "affected"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "total": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "total"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "affected"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "reused"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 1,
+          "schema_version": 1,
+          "elapsed_ms": 54.99
+        },
+        "noop": {
+          "affected": 0,
+          "changed_cells": 0,
+          "changed_tables": [
+            "public.orders"
+          ],
+          "cursor": 2,
+          "events": 1,
+          "executed": 3,
+          "generation": 5,
+          "lineage_changed": true,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "unchanged"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "unchanged"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "unchanged"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "reused"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 1,
+          "schema_version": 1,
+          "elapsed_ms": 53.82
+        },
+        "label": {
+          "affected": 1,
+          "changed_cells": 1,
+          "changed_tables": [
+            "public.labels"
+          ],
+          "cursor": 3,
+          "events": 1,
+          "executed": 1,
+          "generation": 6,
+          "lineage_changed": true,
+          "mode": "postgres_journal",
+          "queries": [
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "public.orders"
+              ],
+              "name": "amounts",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "amounts"
+              ],
+              "name": "regional",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 0,
+                "columns": {},
+                "modified": 0,
+                "removed": 0,
+                "samples": []
+              },
+              "inputs": [
+                "regional"
+              ],
+              "name": "overview",
+              "sources": [
+                "public.orders"
+              ],
+              "status": "reused"
+            },
+            {
+              "delta": {
+                "added": 0,
+                "changed_cells": 1,
+                "columns": {
+                  "uses": 1
+                },
+                "modified": 1,
+                "removed": 0,
+                "samples": [
+                  {
+                    "columns": [
+                      "uses"
+                    ],
+                    "kind": "modified"
+                  }
+                ]
+              },
+              "inputs": [
+                "public.labels"
+              ],
+              "name": "tags",
+              "sources": [
+                "public.labels"
+              ],
+              "status": "affected"
+            }
+          ],
+          "removed": [],
+          "removed_queries": 0,
+          "reused": 3,
+          "schema_version": 1,
+          "elapsed_ms": 44.28
+        }
+      },
+      "gap_rejected": true,
+      "stream_reset_rejected": true,
+      "rollback_excluded": true,
+      "disabled_trigger_rejected": true,
+      "failed_read_preserved_cursor": true,
+      "truncate_observed": true
+    },
     "causal": {
       "minimum_size": 2,
       "solutions": 4,
@@ -325,7 +2470,7 @@
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 3416.87
+      "elapsed_ms": 4361.52
     },
     "parallel_snapshot_equal": true,
     "stage_rows": 10005,
@@ -337,6 +2482,25 @@
     "expression_paths": true,
     "column_lineage": true,
     "empty_type_check": true,
-    "partial_output_rejected": true
+    "partial_output_rejected": true,
+    "wal_load": {
+      "engine": "sql-witness 0.16.0",
+      "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
+      "scope": "local_synthetic",
+      "writers": 8,
+      "late_commit_checked": true,
+      "hot_key_commits": 400,
+      "commits": 4000,
+      "events": 64000,
+      "rollbacks": 8,
+      "polls": 17,
+      "elapsed_ms": 8091.39,
+      "events_per_second": 7909.64,
+      "full_refresh_equal": true,
+      "replay_events": 0,
+      "failed_read_preserved": true,
+      "external_advance_rejected": true,
+      "incomplete_publication_rejected": true
+    }
   }
 ]

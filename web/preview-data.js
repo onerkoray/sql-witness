@@ -42,10 +42,10 @@ const previewData = {
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 615.73,
+      "elapsed_ms": 939.45,
       "source_unchanged": true,
       "database": "SQLite",
-      "engine": "sql-witness 0.15.0"
+      "engine": "sql-witness 0.16.0"
     },
     {
       "pool": 8192,
@@ -88,10 +88,10 @@ const previewData = {
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 4326.46,
+      "elapsed_ms": 6294.22,
       "source_unchanged": true,
       "database": "SQLite",
-      "engine": "sql-witness 0.15.0"
+      "engine": "sql-witness 0.16.0"
     }
   ]
 };

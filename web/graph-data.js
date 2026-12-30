@@ -347,8 +347,8 @@ const graphExamples = {
       "minimum": 3,
       "retained": 10,
       "median_ms": {
-        "1": 6691.12,
-        "4": 2930.42
+        "1": 7469.76,
+        "4": 4376.09
       },
       "repeats": 3
     },
@@ -357,8 +357,8 @@ const graphExamples = {
       "minimum": 3,
       "retained": 10,
       "median_ms": {
-        "1": 17379.08,
-        "4": 7779.3
+        "1": 20569.22,
+        "4": 11525.76
       },
       "repeats": 1
     }

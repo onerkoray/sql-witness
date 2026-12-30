@@ -5,9 +5,9 @@
   "line": "compare the rows behind a total",
   "repo": "onerkoray/sql-witness",
   "licence": "MIT",
-  "binaryTag": "v0.15.0",
+  "binaryTag": "v0.16.0",
   "group": "Databases",
-  "detail": "Compare two SQL queries in SQLite or PostgreSQL. Explore an interactive lineage graph and scan up to 262,144 candidates to find records behind a difference.",
+  "detail": "Trace changes across SQLite and PostgreSQL queries. Follow committed writes through PostgreSQL WAL and screen millions of candidate records.",
   "action": "Try the demo",
   "insight": "The join counts order 101 twice and skips 102. Raise 101 by one unit and the totals split.",
   "highlight": [

@@ -1,12 +1,12 @@
 # SQL Witness · Bir veya daha fazla hücredeki farkı açıklama
 
-## 0.16.0 önizlemesi
+## 0.16.0 · Milyonluk tarama
 
 [SQLite ve PostgreSQL ile geniş tarama](IZLEME.md) tek tablo ve tek tamsayı anahtarda 4.194.304 adaya kadar destek sunar. Aşağıdaki 262.144 sınırı 0.15.0 ve genel tarama yolu için geçerlidir.
 
 ## Paralel kaynak taraması ve etki grafiği · 0.15.0
 
-`audit` ve `postgres` komutlarında `--explain --scan-workers 4` ile dört işçi kullanabilirsin. Varsayılan tek işçidir. Bir ile dört arasında seçim yap. `--candidate-pool` ile en çok 262.144 aday arasından seçim yapılabilir. Daraltma sonrasında en fazla 16 kayıt için açıklama aranır. Seçilenlerin dışındaki bir çözüm daha küçük olabilir.
+`audit` ve `postgres` komutlarında `--explain --scan-workers 4` ile dört işçi kullanabilirsin. Varsayılan tek işçidir. Bir ile dört arasında seçim yap. Genel yolda `--candidate-pool` ile en çok 262.144 aday arasından seçim yapılabilir. Daraltma sonrasında en fazla 16 kayıt için açıklama aranır. Seçilenlerin dışındaki bir çözüm daha küçük olabilir.
 
 - Aynı grubun iki yarısı eşzamanlı denenebilir. Sonraki grup, iki sonuç da alındıktan sonra seçilir. Alt küme deneyleri ve örneklemede gereken yeni sorgular küçük gruplara bölünür. Sonuçlar her zaman seri sırada birleştirilir. Bu nedenle en küçük kümelerin sırası ve aynı tohumla üretilen Shapley tahminleri korunur.
 - SQLite her işçiye başlangıç anlık görüntüsünün özel bir kopyasını verir. Kopya başına 128 MiB sınırına ek olarak adaylar ve sorgu sonuçları bellek kullanır. İşçi sayısını makinenin kapasitesine göre seç. Tek sütunlu anahtarlarda grup eleme işlemi başına en çok 256 anahtar bağlanır. Bileşik anahtarlarda her kayıt kendi anahtar bileşenleriyle sınanır.
@@ -20,8 +20,8 @@
 
 | Aday | Kip başına koşu | Tek işçi | Dört işçi |
 |---|---:|---:|---:|
-| 100.000 | 3 | 6,69 sn | 2,93 sn |
-| 262.144 | 1 | 17,38 sn | 7,78 sn |
+| 100.000 | 3 | 7,47 sn | 4,38 sn |
+| 262.144 | 1 | 20,57 sn | 11,53 sn |
 
 Süreler programın başlatılması ve JSON çıktısının okunması dahil yerel sentetik testlerin medyanlarıdır. Üst sınır deneyi tek ölçümdür. PostgreSQL 16–19 için 8.192 adayda iki kipin veri kökeni çıktıları karşılaştırıldı. [Ham sonuçlar](parallel-validation.json) üretim ortamı kapasitesini göstermez.
 
@@ -54,7 +54,7 @@ PostgreSQL için örnek tabloyu boş bir deneme veritabanında kur. [Bağlantı 
 
 ### Arama neyi kanıtlar?
 
-1. `--candidate-pool` 1 ile 262.144 arasında bir üst sınırdır. En az `--trace-rows` kadar olmalıdır. Verilmediğinde doğrudan eski kayıt seçimi kullanılır. Havuz, keşfedilen anahtarlardan oluşturulur. Daha büyük tablolarda havuzun dışına düşen kayıtlar sınanmaz.
+1. Genel yolda `--candidate-pool` 1 ile 262.144 arasında bir üst sınırdır. En az `--trace-rows` kadar olmalıdır. Verilmediğinde doğrudan eski kayıt seçimi kullanılır. Havuz, keşfedilen anahtarlardan oluşturulur. Daha büyük tablolarda havuzun dışına düşen kayıtlar sınanmaz.
 2. `--screen-budget` en çok kaç grup deneyi yapılacağını belirler. Varsayılan 127, aralık 3–4.095. Algoritma aday grubunu ikiye böler. Her yarının sorgular arasındaki farkı nasıl değiştirdiğine hem tek başına hem de kardeş grup çıkarılmışken bakar. Önce daha çok hedefi, ardından tamsayı farkını daha fazla etkileyen grupları inceler. Aynı anda birbirini dengeleyen etkiler, kısıt ihlalleri veya düşük bütçe yanıltıcı olabilir.
 3. `lineage.screening` havuz büyüklüğünü, kullanılan grup deneylerini, geçersiz denemeleri ve seçilen kayıt sayısını verir. Kalan en fazla 16 kayıt için küçük kümelerden başlayan açıklama araması yapılır. Örnekte on adayın tüm tekli, ikili ve üçlü kümeleri 175 denemede taranır. **Minimum yalnız seçilen adaylar içinde geçerlidir.** Tarama bütün veri tabanı için en küçük çözümü garanti etmez.
 4. `--shapley-samples` eksik taramada 30–100.000 rastgele sıralama kullanır. `--shapley-seed` varsayılanı 42'dir. Aynı sürüm, aday sırası, veri ve başlangıç değeriyle tekrarlanabilir. Tüm kümeler zaten geçerli ve eksiksiz tarandıysa kesin hesap önceliklidir.

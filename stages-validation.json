@@ -1,5 +1,5 @@
 {
-  "engine": "sql-witness 0.15.0",
+  "engine": "sql-witness 0.16.0",
   "comparisons": 18,
   "verified_frames": 36,
   "frame_shapes": 6,

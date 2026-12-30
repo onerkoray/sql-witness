@@ -10,6 +10,7 @@ export async function checkGraph(page,width,offline=false){
  assert.equal(await page.locator('#trace-lines path').count(),5);
  if(offline)await page.screenshot({path:'target/front-'+width+'.png'});
  await page.click('#track-how summary');
+ assert.match(await page.textContent('#wal-timing'),/64[,.]000/);
  assert.match(await page.textContent('#local-timing'),/SQLite/);
  await fits();
  await page.click('#track-how summary');

@@ -19,12 +19,12 @@ def exercise(admin, base, auth, folder, server, load):
     def position():
         return admin("SELECT confirmed_flush_lsn FROM pg_replication_slots WHERE slot_name='sw_test'")
 
-    def track(*flags, code=0, path=state):
+    def track(*flags, code=0, path=state, role="witness_wal", secret=password):
         saved = path.read_bytes() if path.exists() else None
         result = subprocess.run([*base, "--state", path, "--manifest", ROOT/"examples/pg-wal.json",
                                  "--wal-slot", "sw_test", "--publication", "sw_test_pub",
-                                 "--wal-user", "witness_wal", *flags],
-                                env=dict(auth, SQL_WITNESS_WAL_PASSWORD=password),
+                                 "--wal-user", role, *flags],
+                                env=dict(auth, SQL_WITNESS_WAL_PASSWORD=secret),
                                 capture_output=True, timeout=70)
         if result.returncode != code:
             saved_cursor = json.loads(path.read_bytes().split(b"\n", 2)[2])["journal"] if path.exists() else None
@@ -38,6 +38,9 @@ def exercise(admin, base, auth, folder, server, load):
 
     initial = position()
     assert track()["executed"] == 3
+    track(ack, code=2, role="witness_reader", secret=auth["SQL_WITNESS_PGPASSWORD"])
+    track(ack, code=2, secret=secrets.token_urlsafe(36))
+    assert position() == initial
     admin("BEGIN; UPDATE wal_sales SET amount=0; ROLLBACK;")
     assert track()["reused"] == 3
     admin("BEGIN; INSERT INTO wal_tags VALUES(2,'b'); DELETE FROM wal_tags WHERE id=1; COMMIT;")

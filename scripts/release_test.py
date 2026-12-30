@@ -45,6 +45,9 @@ def check():
                 if name != "sql-witness.exe":
                     assert dist.read(name) == source.read(name), name
             assert dist.read("sql-witness.exe") == (root / "target/windows/release/sql-witness.exe").read_bytes()
+            assert json.loads(dist.read("wal-validation.json")) == json.loads(site.read("web/impact-validation.json"))["wal"]
+            for example in ["pg-wal.sql", "pg-wal.json"]:
+                assert dist.read("examples/" + example)
             dist.extractall(d)
             folder = Path(d)
             exe = folder / "sql-witness.exe"

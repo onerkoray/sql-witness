@@ -1,4 +1,4 @@
-# SQL Witness 0.15.0 · Yerel veri kökeni yük testi
+# SQL Witness 0.16.0 · Yerel veri kökeni yük testi
 
 Windows 11 x64 · 16 mantıksal işlemci · release derlemeleri · sentetik veri
 
@@ -8,14 +8,14 @@ Windows 11 x64 · 16 mantıksal işlemci · release derlemeleri · sentetik veri
 
 ## 100.000 satırda sorgu süreleri
 
-0.15.0 ile yapılan yerel ölçümlerde istek başına medyan süreler milisaniye cinsinden verilmiştir. Aynı makinede başka doğrulamalar da çalıştığı için bu değerler doğrudan sürüm karşılaştırması için kullanılmamalıdır.
+0.16.0 ile yapılan yerel ölçümlerde istek başına medyan süreler milisaniye cinsinden verilmiştir. Aynı makinede başka doğrulamalar da çalıştığı için bu değerler doğrudan sürüm karşılaştırması için kullanılmamalıdır.
 
 | Veritabanı | İş yükü | Tek istemci | İki istemci |
 |---|---|---:|---:|
-| SQLite | Özyinelemeli CTE | 44,98 | 48,30 |
-| SQLite | Gruplu pencere | 255,47 | 249,15 |
-| PostgreSQL 19.0 | Özyinelemeli CTE | 85,56 | 85,76 |
-| PostgreSQL 19.0 | Gruplu pencere | 402,15 | 429,36 |
+| SQLite | Özyinelemeli CTE | 89,71 | 81,56 |
+| SQLite | Gruplu pencere | 386,84 | 349,46 |
+| PostgreSQL 19.0 | Özyinelemeli CTE | 109,47 | 136,69 |
+| PostgreSQL 19.0 | Gruplu pencere | 584,03 | 624,00 |
 
 [SQLite ölçümleri](load-sqlite.json) · [PostgreSQL ölçümleri](load-postgres.json)
 
@@ -25,12 +25,12 @@ Windows 11 x64 · 16 mantıksal işlemci · release derlemeleri · sentetik veri
 
 ## İki milyon satırda indeks ve eşzamanlılık
 
-Aşağıdaki deney yalnızca 0.15.0 kullanır. Aynı birincil anahtarlı tabloya `(zone, bucket, amount)` indeksi eklenmeden önce ve sonra ölçüm yapıldı. Dört ve sekiz istemci deneyleri de ek indeksle çalıştı. Son sütun dışındaki sayılar istek başına medyan milisaniyedir.
+Aşağıdaki deney yalnızca 0.16.0 kullanır. Aynı birincil anahtarlı tabloya `(zone, bucket, amount)` indeksi eklenmeden önce ve sonra ölçüm yapıldı. Dört ve sekiz istemci deneyleri de ek indeksle çalıştı. Son sütun dışındaki sayılar istek başına medyan milisaniyedir.
 
 | Motor | Yalnız PK · 1 | İndeksli · 1 | İndeksli · 4 | İndeksli · 8 | 8 istemciyle istek/sn |
 |---|---:|---:|---:|---:|---:|
-| SQLite | 2.037,71 | 198,95 | 256,19 | 418,07 | 18,53 |
-| PostgreSQL 19.0 | 2.881,56 | 240,08 | 324,22 | 342,44 | 22,05 |
+| SQLite | 2.945,27 | 350,49 | 509,15 | 596,08 | 12,76 |
+| PostgreSQL 19.0 | 4.131,00 | 392,07 | 454,19 | 467,88 | 16,70 |
 
 [SQLite ham süreleri](scale-sqlite.json) · [PostgreSQL ham süreleri](scale-postgres.json) · [Test kodu](scripts/scale.py)
 
@@ -57,3 +57,9 @@ python -B scripts/qualification.py $exe --load --baseline $old
 python -B scripts/scale.py $exe
 python -B scripts/postgres_test.py $exe --pg-bin "C:\Program Files\PostgreSQL\19\bin" --openssl "C:\Program Files\Git\usr\bin\openssl.exe" --example-report --load --baseline $old --scale
 ~~~
+
+## PostgreSQL WAL ile eşzamanlı yazma
+
+[PostgreSQL 19 deneyi](wal-validation.json) sekiz oturumun ayrı anahtarlara 500'er işlem yazmasıyla başladı. Her işlem 16 satırı değiştirdi. Yazıcılar çalışırken başlayan okumalar ve son kontrol dahil 4 ölçümde 4.000 işlemden 64.000 değişiklik görüldü. Toplam süre 7,69 saniyeydi. Bu süre yazıcıları başlatmayı, yazmayı ve son takibi birlikte içerir. Tek başına WAL çözümleme hızını veya üretim kapasitesini göstermez.
+
+Sekiz geri alma sayımlara girmedi. İkinci okumada yeni olay görülmedi. Ayrı bir aşamada sekiz oturum tek satıra toplam 400 güncelleme yaptı. Her iki aşamada artımlı durum yeni bir tam hesaplamayla birebir eşleşti. [Deneyi yeniden çalıştır](IZLEME.md#wal).

@@ -349,6 +349,17 @@ impl<'a> Checkpoint<'a> {
             } else {
                 fs::rename(&tmp, self.path)?;
             }
+            // Persist the directory entry before acknowledging an external
+            // stream. A synced file alone does not make rename durable.
+            #[cfg(unix)]
+            if state.journal.is_some() {
+                let parent = self
+                    .path
+                    .parent()
+                    .filter(|p| !p.as_os_str().is_empty())
+                    .unwrap_or_else(|| Path::new("."));
+                fs::File::open(parent)?.sync_all()?;
+            }
             Ok(())
         })();
         if result.is_err() {

@@ -1,6 +1,6 @@
 # Artımlı veri kökeni ve sorgular arası etki
 
-SQL Witness 0.16.0-dev.2 · SQLite ve PostgreSQL · [Örnek sorgular](examples/track.json) · [Yerel ölçümler](tracking-validation.json)
+SQL Witness 0.16.0 · SQLite ve PostgreSQL · [Örnek sorgular](examples/track.json) · [Yerel ölçümler](tracking-validation.json)
 
 Bir siparişin tutarı değiştiğinde hangi raporların yeniden hesaplanması gerekir? Hangi sonuçlar gerçekten değişir? `track` bu iki soruyu ayrı cevaplar. Bir sorgunun bir tabloya bağlı olması, her kaydın sonuç üzerinde etkisi olduğunu göstermez.
 
@@ -70,12 +70,12 @@ Grup deneyleri etkileşimleri kaçırabilir. En küçük küme iddiası, yalnız
 
 | SQLite adayı | Tek işçi | Dört işçi | Bilinen üç kayıt |
 | ---: | ---: | ---: | --- |
-| 2.000.000 | 91,76 sn | 33,18 sn | 400000, 1000001, 1999997 |
-| 4.194.304 | 195,30 sn | 71,19 sn | 838860, 2097153, 4194301 |
+| 2.000.000 | 137,05 sn | 49,89 sn | 400000, 1000001, 1999997 |
+| 4.194.304 | 278,07 sn | 102,94 sn | 838860, 2097153, 4194301 |
 
 Her iki deneyde de 127 grup deneyiyle 10 aday seçildi. 175 alt küme incelendi ve üçlü çözüm yeniden oynatılarak doğrulandı. 256 örnek sıralama için ayrıca 620 alt küme ölçüldü.
 
-İki milyon satışın ilk ölçümü 5,02 saniye, veri değişmeden tekrar kontrolü 0,37 saniye sürdü. Tek satış değiştiğinde üç sorgu yeniden hesaplandı, bir sorgu önceki sonucu kullandı. Toplam üç veri hücresi değişti.
+İki milyon satışın ilk ölçümü 5,20 saniye, veri değişmeden tekrar kontrolü 0,54 saniye sürdü. Tek satış değiştiğinde üç sorgu yeniden hesaplandı, bir sorgu önceki sonucu kullandı. Toplam üç veri hücresi değişti.
 
 ## Yeniden üretim
 
@@ -90,9 +90,9 @@ python -B scripts/parallel_test.py target/release/sql-witness --size 4194304
 
 ## PostgreSQL
 
-`pg-track` aynı TLS, kullanıcı ve veritabanı seçeneklerini `postgres` komutuyla paylaşır. İstemci salt okunur bir REPEATABLE READ işlemi açar. Bu geliştirme sürümünde artımlı takip, tablolara kurulan işlem günlüğüne dayanır. PostgreSQL sunucusunun WAL akışına veya bir çoğaltma yuvasına ihtiyaç duymaz.
+`pg-track` aynı TLS, kullanıcı ve veritabanı seçeneklerini `postgres` komutuyla paylaşır. İstemci salt okunur bir REPEATABLE READ işlemi açar. Varsayılan yöntem tetikleyici günlüğünü okur. [WAL yolunu](#wal) seçtiğinde ayrı bir çoğaltma bağlantısı kullanılır. İki yöntem için ayrı durum dosyaları kullan.
 
-### Kurulum ve ilk ölçüm
+### Tetikleyici kurulumu ve ilk ölçüm
 
 [Örnek günlük](examples/pg-journal.sql) kurulumunu yalnızca boş bir deneme veritabanında, [örnek tablolar](examples/orders.sql) ve SELECT yetkili `witness_reader` rolü hazırken güvenilir bir şema sahibi olarak bir kez uygula. Dosya şema, iki tablo, bir tetikleyici işlevi ve iki tetikleyici oluşturur. Başka tablolarda kullanmak için tablo adlarını, rolü ve yetkileri gözden geçir. CLI bu kurulumu otomatik yapmaz. Okuyucunun yazma yetkisine ihtiyacı yoktur.
 
@@ -114,13 +114,40 @@ target/release/sql-witness pg-track --host localhost --database demo --user witn
 - Atlanmış olay, geri giden sayaç, değişen akış kimliği, eksik tetikleyici, okuma hatası veya bozuk durum dosyası kontrolü durdurur. Önceki durum korunur. Günlükten eski olayları kaldırmadan önce tüm okuyucuların o konumu geçtiğinden emin ol. Geçmiş kaybolduysa yeni bir durum yoluyla başlangıç ölçümü yap. Geri yüklenen veya kopyalanan veritabanları için yeni bir akış kimliği ve durum dosyası kullan.
 - Normal, kalıcı, kalıtımsız ve satır güvenliği politikası etkin olmayan tablolar desteklenir. Bu sürüm bölümleme, görünümler ve özel işlevlerle saklı bağımlılıklar için önbellek doğruluğu vaat etmez. Yalnız kararlı, açık bağımlılıklı sorgular kullan. Tetikleyici atlayan replikasyon yazmaları, denetimsiz şema değişiklikleri ve günlük tablosunun dışarıdan düzenlenmesi bu sözleşmenin dışındadır. Böyle bir değişiklikten sonra yeni başlangıç al.
 
+### WAL
+
+Bu yol tablolara tetikleyici eklemeden PostgreSQL'in mantıksal değişiklik akışını belirli aralıklarla okur. Her `pg-track` çağrısı bir ölçümdür. Sonuç, seçilen sorguların iki ölçüm arasındaki net farkıdır. Arada değişip eski haline dönen bir hücre için olay sayısı artabilir ve hücre farkı sıfır kalabilir.
+
+1. Deneme sunucusunda `wal_level=logical` ve kullanılabilir bir çoğaltma yuvası gerekir. Sunucu ayarlarını ve disk bütçesini veritabanı yöneticisi belirlemelidir. [PostgreSQL yuva yönetimi](https://www.postgresql.org/docs/16/functions-admin.html#FUNCTIONS-REPLICATION) ve [saklama davranışı](https://www.postgresql.org/docs/current/logicaldecoding-explanation.html) hakkında bilgi al.
+2. Birincil sunucuda boş bir deneme veritabanı, yalnızca SELECT yetkili `witness_reader` ve ayrı bir `LOGIN REPLICATION` rolü olan `witness_wal` hazırla. Çoğaltma yetkisi geniş veri erişimi verir. Bu kimliği yalnızca güvenilir bir ortamda kullan. [Örnek kurulumu](examples/pg-wal.sql) yetkili bir hesapla bir kez çalıştır. Yuva oluşturma komutunu ayrı çalıştır. Her durum dosyasına özel tek bir kalıcı `pgoutput` yuvası ayır.
+3. Sorgu rolünün parolasını `SQL_WITNESS_PGPASSWORD`, çoğaltma parolasını `SQL_WITNESS_WAL_PASSWORD` ile sağla. İki bağlantı aynı sunucuya TLS üzerinden gider. Özel sertifika otoritesi kullanıyorsan `--ca kurum.pem` ekle. Sorgu dosyasını yalnızca okuyucu çalıştırır.
+
+```sh
+target/release/sql-witness pg-track --host localhost --database demo --user witness_reader --wal-user witness_wal --publication sw_test_pub --wal-slot sw_test --manifest examples/pg-wal.json --state demo-wal.swtrack --ack-wal
+```
+
+İlk çağrı tam sonuçları ve başlangıç konumunu kaydeder. Ayrı bir oturumda `UPDATE public.wal_sales SET amount=amount+1 WHERE id=1` komutunu çalıştırıp işlemi tamamla. Aynı izleme komutunu yeniden çalıştır. `totals` ve `overview` yeniden hesaplanır, `tags` önceki sonucu kullanır.
+
+- `mode=postgres_wal` için `cursor` bir LSN metnidir. `transactions` görünür yeni işlem sayısını, `events` yayın kapsamındaki satır iletileri ile TRUNCATE komutlarının toplamını gösterir. Tetikleyici günlüğü ise ifade sayar. WAL kayıtları hangi tabloların yeniden okunacağını belirler. Tekil satırın nedensel etkisi için ayrıca müdahale deneyi gerekir.
+- Önce sorguların anlık görüntüsü sabitlenir. İkinci bağlantı [pgoutput v1](https://www.postgresql.org/docs/16/protocol-logicalrep-message-formats.html) iletilerinden yalnızca gerekli başlıkları ve tablo kimliklerini alır. Tamamlanmamış veya geri alınmış işlemler sayılmaz. Henüz görünmeyen ilk işlemde onay sınırı durur. Daha ilerideki görünür işlemlerin konumları tekrar sayılmamaları için yerelde saklanır.
+- Varsayılan okuma yuvayı ilerletmez. `--ack-wal` yerel durum başarıyla yazıldıktan sonra sunucunun konumunu güvenli son işleme kadar ilerletir. `--fail-on any` ile değişiklik bulunduğunda çıkış kodu 1 olsa da ölçüm kaydedilir. Onay aşamasında hata olursa yerel dosyayı koruyup aynı komutu yinele. Konumu dışarıdan ilerletme. Sunucu yerel durumun önüne geçmişse izleme durur.
+- **Disk alanını izle.** Yuva, bağlantı kapandıktan sonra da WAL saklayabilir. Yayın sessizken son işlem konumu ilerlemeyebilir. `pg_replication_slots` içindeki `restart_lsn`, `confirmed_flush_lsn` ve `wal_status` alanlarını izle. Saklama sınırı belirle. Uzun kesintilerde veya çok büyük birikimlerde yeni başlangıç planla. Tek çağrıda biriken olaylar sunucuda çözümlenir. Sorgu zaman aşımı, depolama ve işlem kimliği çevrimi nedeniyle sınırsız geçmiş desteklenmez. Birikimi 2³¹ işlemden kısa tut.
+- Açık tablo listeli, satır ve sütun filtresiz, INSERT, UPDATE, DELETE ve TRUNCATE içeren yayın gerekir. Yalnızca kalıcı, bölümlenmemiş ve satır güvenliği kapalı tabloları kullan. İki aşamalı yuvalar desteklenmez. Şema veya yayın değiştiğinde, veritabanı geri yüklendiğinde, sunucu ya da yuva değiştiğinde yeni durumla başla. Yuvayı başka bir tüketiciyle paylaşma.
+- Deneme bittiğinde yalnızca bu test için oluşturduğun yuvayı `SELECT pg_drop_replication_slot('sw_test')` ile kapat. CLI yuva oluşturmaz veya silmez.
+
+[Yoğun yazma deneyi](wal-validation.json) sekiz ayrı oturumda 4.000 işlem ve 64.000 satır güncellemesi içerir. Geri alınan sekiz işlem sayılmaz. Ayrı bir aşamada aynı kayda 400 güncelleme ve başka bir işlemden sonra tamamlanan eski bir işlem sınanır. Artımlı sonuçlar yeni bir dosyaya yapılan tam hesaplama ile karşılaştırılır. [PostgreSQL 16–19 matrisi](postgres-validation.json) her sunucu için yoğun yazma sonuçlarını `wal_load` altında içerir. Yerel denemelerde üretim bağlantısı kullanılmaz.
+
+```sh
+python -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(pg_config --bindir)" --wal-load
+```
+
 ### Büyük PostgreSQL havuzları
 
 Tek bir normal tablo ve tek tamsayı birincil anahtarla `postgres --candidate-pool` üst sınırı 4.194.304'tür. Birden çok tablo veya bileşik anahtar için genel yol 262.144 adayla sınırlıdır. Adaylar akış halinde okunur. Ardışık anahtarlar bağlı aralıklarla, diğerleri bağlı bir tamsayı dizisiyle dışlanır. İşçiler aynı dışa aktarılmış anlık görüntüyü kullanır. Kaynak veritabanında deneme amacıyla DELETE yapılmaz. Bellek tüketimi aday sayısıyla artar.
 
-[Ölçümler](web/impact-validation.json) PostgreSQL 19.0 üzerinde iki milyon sentetik aday için tek işçiyle 34,31 saniye ve dört işçiyle 22,77 saniye gösterir. İki çalıştırma 143 grup deneyiyle altı kayıt seçti. 41 alt küme değerlendirildi. Seçilen altı kayıt içinde 400000, 1000001 ve 1999997 birlikte farkı kapattı. Seri ve paralel JSON sonuçları işçi sayısı dışında aynıydı. Deneyin bütçesi SQLite testinden farklıdır.
+[Ölçümler](web/impact-validation.json) PostgreSQL 19.0 üzerinde iki milyon sentetik aday için tek işçiyle 49,42 saniye ve dört işçiyle 32,07 saniye gösterir. İki çalıştırma 143 grup deneyiyle altı kayıt seçti. 41 alt küme değerlendirildi. Seçilen altı kayıt içinde 400000, 1000001 ve 1999997 birlikte farkı kapattı. Seri ve paralel JSON sonuçları işçi sayısı dışında aynıydı. Deneyin bütçesi SQLite testinden farklıdır.
 
-İki milyon siparişli ayrı günlük deneyinde ilk ölçüm 817 ms, olay yokken yeniden kontrol 100 ms, tek tutar güncellemesi 708 ms sürdü. Bunlar Windows üzerindeki tek koşuluk yerel sürelerdir. Üretim ortamı veya eşzamanlı yoğun yazma ölçümü yapılmadı.
+İki milyon siparişli ayrı günlük deneyinde ilk ölçüm 818 ms, olay yokken yeniden kontrol 87 ms, tek tutar güncellemesi 700 ms sürdü. Bunlar Windows üzerindeki tek koşuluk yerel sürelerdir. Eşzamanlı WAL deneyi ayrı ölçüldü.
 
 PostgreSQL araçları, OpenSSL ve Python 3.10+ ile aşağıdaki komutlar geçici bir yerel küme kurar. `initdb` çalıştırabilen, yönetici olmayan bir kullanıcı gerekir.
 

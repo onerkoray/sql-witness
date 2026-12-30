@@ -41,10 +41,10 @@
       "permutations": 1024,
       "seed": 2026
     },
-    "elapsed_ms": 615.73,
+    "elapsed_ms": 939.45,
     "source_unchanged": true,
     "database": "SQLite",
-    "engine": "sql-witness 0.15.0"
+    "engine": "sql-witness 0.16.0"
   },
   "wide": {
     "pool": 8192,
@@ -87,10 +87,10 @@
       "permutations": 1024,
       "seed": 2026
     },
-    "elapsed_ms": 4326.46,
+    "elapsed_ms": 6294.22,
     "source_unchanged": true,
     "database": "SQLite",
-    "engine": "sql-witness 0.15.0"
+    "engine": "sql-witness 0.16.0"
   },
   "postgres": [
     {
@@ -136,9 +136,9 @@
           "permutations": 1024,
           "seed": 2026
         },
-        "elapsed_ms": 2534.45
+        "elapsed_ms": 4125.0
       },
-      "engine": "sql-witness 0.15.0"
+      "engine": "sql-witness 0.16.0"
     },
     {
       "database": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
@@ -183,9 +183,9 @@
           "permutations": 1024,
           "seed": 2026
         },
-        "elapsed_ms": 3886.53
+        "elapsed_ms": 6534.95
       },
-      "engine": "sql-witness 0.15.0"
+      "engine": "sql-witness 0.16.0"
     },
     {
       "database": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
@@ -230,9 +230,9 @@
           "permutations": 1024,
           "seed": 2026
         },
-        "elapsed_ms": 3694.38
+        "elapsed_ms": 4447.96
       },
-      "engine": "sql-witness 0.15.0"
+      "engine": "sql-witness 0.16.0"
     },
     {
       "database": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
@@ -277,9 +277,9 @@
           "permutations": 1024,
           "seed": 2026
         },
-        "elapsed_ms": 3416.87
+        "elapsed_ms": 4361.52
       },
-      "engine": "sql-witness 0.15.0"
+      "engine": "sql-witness 0.16.0"
     }
   ]
 }

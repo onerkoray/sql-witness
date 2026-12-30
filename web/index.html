@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>SQL Witness · Compare the rows behind a total</title>
-<meta name="description" content="Compare two SQL queries in SQLite or PostgreSQL. Explore an interactive lineage graph and scan up to 262,144 candidates to find records behind a difference.">
+<meta name="description" content="Trace changes across SQLite and PostgreSQL queries. Follow committed writes through PostgreSQL WAL and screen millions of candidate records.">
 <meta name="author" content="Koray Öner">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","url":"https://sqlwitness.korayoner.dev/","author":{"@type":"Person","@id":"https://korayoner.dev/#oner-koray","name":"Koray Öner","alternateName":"Koray Oner","url":"https://korayoner.dev/","sameAs":["https://orcid.org/0009-0005-8730-3577","https://ssrn.com/author=13261728","https://ideas.repec.org/f/pko1242.html","https://figshare.com/authors/Koray_ner/26062677","https://independent.academia.edu/Koray%C3%96ner3","https://github.com/onerkoray","https://www.linkedin.com/in/korayoner/","https://www.xing.com/profile/Koray_Oener015108","https://osf.io/7y3tn/","https://www.webofscience.com/wos/author/record/RJD-0222-2026","https://growkudos.com/profile/Koray_%C3%96ner","https://www.scienceopen.com/user?vid=db6f9024-218f-4037-983c-3adfa915a742"],"identifier":"https://orcid.org/0009-0005-8730-3577"}}</script>
 <link rel="canonical" href="https://sqlwitness.korayoner.dev/">
@@ -19,7 +19,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="korayoner.dev">
 <meta property="og:title" content="SQL Witness · Compare the rows behind a total">
-<meta property="og:description" content="Compare two SQL queries in SQLite or PostgreSQL. Explore an interactive lineage graph and scan up to 262,144 candidates to find records behind a difference.">
+<meta property="og:description" content="Trace changes across SQLite and PostgreSQL queries. Follow committed writes through PostgreSQL WAL and screen millions of candidate records.">
 <meta property="og:url" content="https://sqlwitness.korayoner.dev/">
 <meta property="og:image" content="https://sqlwitness.korayoner.dev/og.png">
 <meta property="og:image:width" content="1200">
@@ -46,15 +46,15 @@
 <nav><a href="https://github.com/onerkoray/sql-witness">GitHub ↗</a><a href="#cli" data-t="cli">CLI</a><a href="#evidence" data-t="evidence">Validation</a></nav>
 <button id="lang" lang="tr" title="Türkçe">TR</button>
 <button id="theme" aria-label="Switch theme"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="7.5"/><path d="M10 2.5a7.5 7.5 0 0 0 0 15Z" fill="currentColor"/></svg></button>
-<a class="icon" href="downloads/SQL-Witness-0.15.0-source.zip" download id="source" aria-label="Download source" title="Download source"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 6-6 6 6 6m10-12 6 6-6 6m-3-15-4 18"/></svg></a>
+<a class="icon" href="downloads/SQL-Witness-0.16.0-source.zip" download id="source" aria-label="Download source" title="Download source"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 6-6 6 6 6m10-12 6 6-6 6m-3-15-4 18"/></svg></a>
 </div></header>
 <main>
 <div class="intro"><div><h1 data-t="graphHero">How far does one change travel?</h1>
 <p data-t="graphLede">Explore a recorded PostgreSQL run across two million orders. Select a change, then follow the queries it affects.</p></div>
-<a class="download btn" href="downloads/SQL-Witness-0.15.0-Windows-x64.zip" download><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 1v12m-5-5 5 5 5-5M2 13v4h16v-4"/></svg><span data-t="download">Windows x64</span> <small>v0.15.0</small></a></div>
+<a class="download btn" href="downloads/SQL-Witness-0.16.0-Windows-x64.zip" download><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 1v12m-5-5 5 5 5-5M2 13v4h16v-4"/></svg><span data-t="download">Windows x64</span> <small>v0.16.0</small></a></div>
 <section id="impact-preview" aria-labelledby="impact-title">
 <div class="trace-head">
-<div class="impact-title"><h2 id="impact-title" data-t="impactTitle">Cross-query impact</h2><span data-t="devLabel">0.16.0 preview</span></div>
+<div class="impact-title"><h2 id="impact-title" data-t="impactTitle">Cross-query impact</h2><span data-t="devLabel">0.16.0</span></div>
 <div class="trace-options">
 <button data-event="update" aria-pressed="true" data-t="updateAmount">Update amount</button>
 <button data-event="label" aria-pressed="false" data-t="addLabel">Add label</button>
@@ -76,14 +76,18 @@
 </div></div>
 <div class="trace-bottom"><p id="impact-context"></p>
 <a href="impact-validation.json" data-t="runData">Run data ↗</a>
-<a href="https://github.com/onerkoray/sql-witness/blob/feature/incremental-impact/IZLEME.md#postgresql" data-t="devGuide">Preview guide ↗</a>
+<a href="https://github.com/onerkoray/sql-witness/blob/v0.16.0/IZLEME.md#postgresql" data-t="devGuide">Tracking guide ↗</a>
 </div></section>
 <details id="track-how">
 <summary data-t="trackHow">How incremental tracking works in PostgreSQL and SQLite</summary>
 <div>
-<section><h3>PostgreSQL · pg-track</h3>
+<section><h3>PostgreSQL · WAL</h3>
+<p data-t="walNote">Read committed changes from a dedicated pgoutput slot. With --ack-wal, the slot advances after the local checkpoint is saved.</p>
+<small id="wal-timing"></small>
+<p><a href="https://github.com/onerkoray/sql-witness/blob/v0.16.0/IZLEME.md#wal" data-t="walGuide">WAL setup and retention ↗</a></p></section>
+<section><h3 data-t="journalHeading">PostgreSQL · Triggers</h3>
 <p data-t="pgTrackNote">Read committed events since the last checkpoint. A statement trigger logs each write. Only queries that depend on a changed table need to run again.</p>
-<a href="https://github.com/onerkoray/sql-witness/blob/feature/incremental-impact/examples/pg-journal.sql" data-t="journalSetup">Example journal setup ↗</a></section>
+<a href="https://github.com/onerkoray/sql-witness/blob/v0.16.0/examples/pg-journal.sql" data-t="journalSetup">Example journal setup ↗</a></section>
 <section><h3>SQLite · track</h3>
 <p data-t="liteTrackNote">Scan table contents to check for changes. Reuse the results of queries with identical inputs and definitions. Both modes store local result fingerprints.</p>
 <small id="local-timing"></small></section>
@@ -159,7 +163,7 @@
 </aside></div></section>
 <section id="causal-lab" aria-labelledby="screen-title">
 <div class="preview-head"><h2 id="screen-title" data-t="screenTitle">Which three records explain a gap of 30?</h2>
-<a href="https://github.com/onerkoray/sql-witness/tree/v0.15.0" data-t="previewCode">0.15.0 · Source ↗</a></div>
+<a href="https://github.com/onerkoray/sql-witness/tree/v0.16.0" data-t="previewCode">0.16.0 · Source ↗</a></div>
 <div class="screen-grid">
 <div class="screen-demo">
 <div class="screen-config"><span data-t="shortlist">Records to keep for analysis</span>
@@ -250,7 +254,7 @@
 <div class="command"><code id="command">.\sql-witness.exe demo --probe orders.id.amount --radius 12 --show-keys</code><button id="copyCmd" data-t="copyCmd">Copy</button></div>
 <details><summary data-t="own">Check your own queries</summary><p data-t="spec">Return group_key, row_id and integer value before aggregation. Use a stable primary key and whole units such as cents.</p>
 <pre>.\sql-witness.exe check --db shop.sqlite --before before.sql --after after.sql --probe orders.id.amount --radius 12 --html review.html</pre>
-<a href="downloads/SQL-Witness-0.15.0-source.zip" download data-t="source">Download source ↓</a>
+<a href="downloads/SQL-Witness-0.16.0-source.zip" download data-t="source">Download source ↓</a>
 <a href="postgres.sql" download data-t="export">PostgreSQL export ↓</a></details>
 <details id="postgres"><summary data-t="pgTitle">Connect to PostgreSQL 16–19</summary>
 <p data-t="pgIntro">Run the two sample queries in a single read-only snapshot. Use a trusted TLS server, replace the connection settings and supply the password through SQL_WITNESS_PGPASSWORD.</p>
@@ -267,8 +271,8 @@
 <details id="scale"><summary data-t="scale">Trace a cell across two million rows</summary>
 <p data-t="scaleInfo">Two windows scan 500,000 groups in opposite directions. Each run checks the effects of 12 records. Choose a database to compare median times per request in local tests.</p>
 <div class="scale-tabs" role="group" aria-label="Database">
-<button type="button" aria-pressed="true" data-engine="sqlite" data-metrics="[2037.71,198.95,256.19,418.07,18.53]">SQLite</button>
-<button type="button" aria-pressed="false" data-engine="postgres" data-metrics="[2881.56,240.08,324.22,342.44,22.05]">PostgreSQL 19</button>
+<button type="button" aria-pressed="true" data-engine="sqlite" data-metrics="[2945.27,350.49,509.15,596.08,12.76]">SQLite</button>
+<button type="button" aria-pressed="false" data-engine="postgres" data-metrics="[4131,392.07,454.19,467.88,16.7]">PostgreSQL 19</button>
 </div>
 <div id="scale-chart" aria-live="polite">
 <div><span data-t="primary">Primary key only</span><b></b><meter min="0"></meter></div>
@@ -284,16 +288,16 @@
 <p data-t="setup">Each query returned one million rows in integer key order. Both modes found the last row change and produced identical reports. Figures are medians of four runs on Windows x64.</p>
 <table>
 <thead><tr><th data-t="mode">Mode</th><th data-t="time">Time</th><th data-t="memory">Peak memory</th></tr></thead>
-<tbody><tr><th data-t="buffer">Default</th><td id="buffered-ms">831 ms</td><td id="buffered-mib">187.09 MiB</td></tr>
-<tr><th data-t="ordered">Ordered</th><td id="ordered-ms">340 ms</td><td id="ordered-mib">8.78 MiB</td></tr></tbody></table>
+<tbody><tr><th data-t="buffer">Default</th><td id="buffered-ms">1796 ms</td><td id="buffered-mib">190.83 MiB</td></tr>
+<tr><th data-t="ordered">Ordered</th><td id="ordered-ms">701 ms</td><td id="ordered-mib">12.59 MiB</td></tr></tbody></table>
 <p data-t="cases">A ±1 search detected 2 of 24 synthetic filter boundaries. A ±12 search verified all 24. Three matching controls produced no differences.</p>
 <p data-t="load">Local lineage tests on 100,000 synthetic rows. Median time per request for one client and two concurrent clients, including CLI startup and record impact trials.</p>
 <table id="load-results">
 <thead><tr><th data-t="task">Query</th><th data-t="oneClient">1 client</th><th data-t="twoClients">2 clients</th></tr></thead>
-<tbody id="load-body"><tr><th>SQLite<br><span data-t="recursive">Recursive CTE</span></th><td>45 ms</td><td>48 ms</td></tr>
-<tr><th>SQLite<br><span data-t="grouped_window">Grouped window</span></th><td>255 ms</td><td>249 ms</td></tr>
-<tr><th>PostgreSQL 19<br><span data-t="recursive">Recursive CTE</span></th><td>86 ms</td><td>86 ms</td></tr>
-<tr><th>PostgreSQL 19<br><span data-t="grouped_window">Grouped window</span></th><td>402 ms</td><td>429 ms</td></tr></tbody>
+<tbody id="load-body"><tr><th>SQLite<br><span data-t="recursive">Recursive CTE</span></th><td>90 ms</td><td>82 ms</td></tr>
+<tr><th>SQLite<br><span data-t="grouped_window">Grouped window</span></th><td>387 ms</td><td>349 ms</td></tr>
+<tr><th>PostgreSQL 19<br><span data-t="recursive">Recursive CTE</span></th><td>109 ms</td><td>137 ms</td></tr>
+<tr><th>PostgreSQL 19<br><span data-t="grouped_window">Grouped window</span></th><td>584 ms</td><td>624 ms</td></tr></tbody>
 </table>
 <a href="load-sqlite.json">SQLite ↗</a><a href="load-postgres.json">PostgreSQL ↗</a>
 <a href="stages-validation.json" data-t="stageTests">Window frame tests ↗</a><a href="lineage-validation.json" data-t="linTests">Lineage validation ↗</a><a href="benchmark.json" data-t="raw">Raw measurements ↗</a></details>

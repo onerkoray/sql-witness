@@ -1,6 +1,6 @@
 # SQL Witness · PostgreSQL
 
-[0.16.0 geliştirme sürümü](IZLEME.md#postgresql) iki milyon adayla doğrulanmış kaynak taraması ve `pg-track` ile değişiklik günlüğünden takip ekler. Aşağıdaki komutlar 0.15.0 sürümünde de kullanılabilir.
+[0.16.0](IZLEME.md#postgresql) iki milyon adayla doğrulanmış kaynak taraması ve `pg-track` ile [WAL](IZLEME.md#wal) veya tetikleyici günlüğünden takip ekler. Aşağıdaki komutlar 0.15.0 sürümünde de kullanılabilir.
 
 [Satış örneği](SQL-Witness-Causes-Postgres.html#lineage) dört kaynak kaydının 15 alt kümesini aynı anlık görüntüde sınar. [Açıklama kılavuzu](NEDENSELLIK.md) en küçük küme ve katkı payları için gereken seçenekleri gösterir. PostgreSQL deneyi satırları sorgu girdisinden dışlar. Yabancı anahtarların gerçek bir DELETE işleminde doğuracağı sonuçları modellemez.
 

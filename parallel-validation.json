@@ -1,6 +1,6 @@
 {
   "sqlite": {
-    "engine": "sql-witness 0.15.0",
+    "engine": "sql-witness 0.16.0",
     "scope": "local_synthetic",
     "database": "SQLite",
     "pool": 100000,
@@ -25,23 +25,23 @@
     "source_unchanged": true,
     "elapsed_ms": {
       "1": [
-        6691.12,
-        6757.15,
-        6524.03
+        7469.76,
+        7776.68,
+        7175.74
       ],
       "4": [
-        2911.58,
-        3056.82,
-        2930.42
+        4376.09,
+        4338.46,
+        4405.52
       ]
     },
     "median_ms": {
-      "1": 6691.12,
-      "4": 2930.42
+      "1": 7469.76,
+      "4": 4376.09
     }
   },
   "sqlite_limit": {
-    "engine": "sql-witness 0.15.0",
+    "engine": "sql-witness 0.16.0",
     "scope": "local_synthetic",
     "database": "SQLite",
     "pool": 262144,
@@ -66,20 +66,20 @@
     "source_unchanged": true,
     "elapsed_ms": {
       "1": [
-        17379.08
+        20569.22
       ],
       "4": [
-        7779.3
+        11525.76
       ]
     },
     "median_ms": {
-      "1": 17379.08,
-      "4": 7779.3
+      "1": 20569.22,
+      "4": 11525.76
     }
   },
   "postgres": [
     {
-      "engine": "sql-witness 0.15.0",
+      "engine": "sql-witness 0.16.0",
       "server": "PostgreSQL 19.0",
       "read_only": true,
       "tls_verified": true,
@@ -126,11 +126,11 @@
           "permutations": 1024,
           "seed": 2026
         },
-        "elapsed_ms": 2534.45
+        "elapsed_ms": 4125.0
       }
     },
     {
-      "engine": "sql-witness 0.15.0",
+      "engine": "sql-witness 0.16.0",
       "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
       "read_only": true,
       "tls_verified": true,
@@ -177,11 +177,11 @@
           "permutations": 1024,
           "seed": 2026
         },
-        "elapsed_ms": 3886.53
+        "elapsed_ms": 6534.95
       }
     },
     {
-      "engine": "sql-witness 0.15.0",
+      "engine": "sql-witness 0.16.0",
       "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
       "read_only": true,
       "tls_verified": true,
@@ -228,11 +228,11 @@
           "permutations": 1024,
           "seed": 2026
         },
-        "elapsed_ms": 3694.38
+        "elapsed_ms": 4447.96
       }
     },
     {
-      "engine": "sql-witness 0.15.0",
+      "engine": "sql-witness 0.16.0",
       "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
       "read_only": true,
       "tls_verified": true,
@@ -279,7 +279,7 @@
           "permutations": 1024,
           "seed": 2026
         },
-        "elapsed_ms": 3416.87
+        "elapsed_ms": 4361.52
       }
     }
   ]

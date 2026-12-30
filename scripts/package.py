@@ -26,6 +26,35 @@ required = {"partition_filter", "recursive_cte", "recursive_cycle", "grouped_win
 if (len(pg) != 4 or {int(r["server"].split()[1].split(".")[0]) for r in pg} != {16, 17, 18, 19}
         or any(r["engine"] != "sql-witness " + version or any(r.get(k) is not True for k in required) for r in pg)):
     raise SystemExit("PostgreSQL test matrix is incomplete or stale")
+wal = json.loads((root / "wal-validation.json").read_text(encoding="utf-8"))
+checks = ("full_refresh_equal", "failed_read_preserved", "external_advance_rejected",
+          "incomplete_publication_rejected")
+for report in pg:
+    heavy = report["wal_load"]
+    if (heavy["server"] != report["server"] or heavy["engine"] != report["engine"]
+            or (heavy["writers"], heavy["commits"], heavy["events"]) != (8, 4000, 64000)
+            or not heavy["late_commit_checked"] or heavy["hot_key_commits"] != 400
+            or heavy["polls"] < 2):
+        raise SystemExit("Missing concurrent WAL stress test for " + report["server"])
+if wal not in [r["wal_load"] for r in pg]:
+    raise SystemExit("WAL benchmark does not match the PostgreSQL matrix")
+for entry in [r[k] for r in pg for k in ("wal","wal_load")]:
+    if (entry["scope"] != "local_synthetic" or entry["replay_events"] != 0
+            or entry["rollbacks"] != entry["writers"] or entry["elapsed_ms"] <= 0
+            or not all(entry.get(k) is True for k in checks)):
+        raise SystemExit("Missing WAL recovery and replay validation")
+if any(r["wal"]["server"] != r["server"] or
+       (r["wal"]["writers"], r["wal"]["commits"], r["wal"]["events"]) != (2, 20, 80) for r in pg):
+    raise SystemExit("Concurrent PostgreSQL WAL validation is incomplete or stale")
+impact = json.loads((root / "web/impact-validation.json").read_text(encoding="utf-8"))
+if (impact["wal"] != wal or any(run["engine"] != wal["engine"] for run in
+        [impact["pg"], impact["journal"], impact["sqliteTrack"], *impact["sqlite"]])):
+    raise SystemExit("Homepage tracking measurements are stale")
+if (impact["pg"]["pool"] != 2000000 or not impact["pg"]["serial_parallel_equal"]
+        or not impact["pg"]["source_aggregates_unchanged"] or impact["journal"]["orders"] != 2000000
+        or any(not impact["journal"].get(k) for k in ("rollback_excluded", "gap_rejected",
+               "failed_read_preserved_cursor", "stream_reset_rejected", "disabled_trigger_rejected"))):
+    raise SystemExit("PostgreSQL screening or journal verification is incomplete")
 line = json.loads((root / "lineage-validation.json").read_text(encoding="utf-8"))
 if (line["engine"] != "sql-witness " + version or not line["source_unchanged"]
         or line["minimal_effects_by_size"] != [16, 8, 4] or line["output_cells"] != 16):
@@ -95,6 +124,8 @@ if (any(not row["parallel_snapshot_equal"] for row in pg)
             "snapshot_during_commit","parallel_snapshot_equal","screening")} for r in pg]):
     raise SystemExit("PostgreSQL parallel checks are missing or stale")
 tracking = json.loads((root / "tracking-validation.json").read_text(encoding="utf-8"))
+if tracking["screening"] != impact["sqlite"] or tracking["incremental"] != impact["sqliteTrack"]:
+    raise SystemExit("SQLite measurements and homepage disagree")
 for run, size in zip(tracking["screening"], [2000000,4194304], strict=True):
     if (run["engine"] != engine or run["pool"] != size or run["minimum"] != 3
             or not run["serial_parallel_equal"] or not run["source_unchanged"]):
@@ -120,9 +151,9 @@ for src, dest in reports+[("scale-sqlite.json","scale-sqlite.json"), ("scale-pos
     if (root / src).read_bytes() != (root / "web" / dest).read_bytes():
         raise SystemExit(f"Stale site asset {dest}")
 common = ["LICENSE", "SQL-Witness-Tree.html", "SQL-Witness-Tree-Postgres.html", "load-sqlite.json", "load-postgres.json", "PERFORMANS.md", "SQL-Witness-Stages-Postgres.html", "stages-validation.json", "SQL-Witness-Postgres.html", "SQL-Witness-Focus.html", "focus-validation.json", "SQL-Witness-Window.html", "SQL-Witness-Lineage.html", "VERI-KOKENI.md", "lineage-validation.json", "POSTGRESQL.md", "postgres-validation.json", "SQL-Witness-Audit.html", "AUDIT.md", "benchmark.json", "KARSILASTIRMA.md", "README.md", "FAZLAR.md", "validation.json", "SQL-Witness-Demo.html", "examples"]
-common.extend(["IZLEME.md","tracking-validation.json","NEDENSELLIK.md","scale-sqlite.json", "scale-postgres.json"])
+common.extend([f"SURUM-{version}.md","wal-validation.json","web/impact-validation.json","IZLEME.md","tracking-validation.json","NEDENSELLIK.md","scale-sqlite.json", "scale-postgres.json"])
 common.extend(src for src,_ in reports)
-source = common + ["vercel.json", ".vercelignore", ".gitattributes", "src", "tests", ".github", "scripts", ".gitignore", "web", "Cargo.lock", "Cargo.toml",
+source = [item for item in common if not item.startswith("web/")] + ["vercel.json", ".vercelignore", ".gitattributes", "src", "tests", ".github", "scripts", ".gitignore", "web", "Cargo.lock", "Cargo.toml",
                    "build-windows.ps1", "verify.py", "benchmark.py", "katkilar.py", "test_katkilar.py", "package.json", "package-lock.json"]
 hashes = []
 def bundle(label, paths):
