@@ -38,17 +38,34 @@ summary span{margin-left:auto;font-size:12px;color:var(--muted)}.affected span,.
 #source{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);padding:7px;border-radius:6px;max-width:50vw}
 
 #archive{margin:16px 0}
-#range-form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin-top:14px}
-#range-form label{color:var(--muted);font-size:13px;max-width:100%}
-#range-form input{display:block;max-width:100%;font:inherit;color:var(--text);background:var(--bg);padding:9px 6px;border:1px solid var(--line);border-radius:6px}
+:is(#range-form,#lookup){display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin-top:14px}
+:is(#range-form,#lookup) label{color:var(--muted);font-size:13px;max-width:100%}
+:is(#range-form,#lookup) input{display:block;max-width:100%;font:inherit;color:var(--text);background:var(--bg);padding:9px 6px;border:1px solid var(--line);border-radius:6px}
 #range-scroll{overflow:auto;max-height:320px}
 #range-table{border-collapse:collapse;white-space:nowrap;font-size:13px;width:100%;font-variant-numeric:tabular-nums}
 #range-table :is(th,td){text-align:right;border-bottom:1px solid var(--line);padding:7px 9px}
 #range-table th{position:sticky;top:0;background:var(--panel);color:var(--muted)}
 #range-table tr>:first-child{text-align:left}
-#range-table tr>:nth-child(3){color:var(--blue)}
-#range-table tr>:nth-child(5){color:var(--amber)}
+#range-table tr>:nth-child(4){color:var(--blue)}
+#range-table tr>:nth-child(6){color:var(--amber)}
 #range-summary,#rules{overflow-wrap:anywhere}
 #range-table tbody tr:hover{background:var(--soft)}
 
 #prometheus{color:var(--blue)}
+
+#dependencies{margin-bottom:16px}
+#map-scroll{overflow:auto;max-height:430px;background:radial-gradient(var(--line) .85px,transparent .95px) 0 0/14px 14px var(--bg);border:1px solid var(--line);border-radius:9px}
+#map{display:block;margin:auto}
+#map path{stroke:var(--muted);stroke-width:1.5;fill:none}
+#map polygon{fill:var(--muted)}
+#map rect{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+#map text{fill:var(--text);font:600 13px Consolas,monospace}
+#map text.caption{fill:var(--muted);font:12px system-ui}
+#map g.changed text.caption,#spike{fill:var(--amber);color:var(--amber)}
+#map g.changed rect{stroke:var(--amber)}
+#map g[role]{cursor:pointer;outline:none}
+#map g:is(:hover,:focus-visible,[aria-pressed=true])[role] rect{fill:var(--soft);stroke:var(--blue);stroke-width:2.5}
+#map .dim{opacity:.48}#map .dim:is(:focus-visible,:hover){opacity:1}
+#focus{margin-bottom:0;overflow-wrap:anywhere}
+#lookup-status{font-size:13px;color:var(--muted)}
+#map-title:focus{outline:none}

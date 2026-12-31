@@ -12,6 +12,14 @@ for (const alert of sample.alerts) {
  assert.deepEqual(alert.queries.map(q=>q.name),['totals','overview','tags']);
 }
 const sources={};
+if(process.argv.includes('--observe')){
+ const d=JSON.parse(read('target/anomaly-recording.json'));
+ assert.equal(d.latest.events,96);
+ assert.equal(d.latest.changed_cells,17);
+ assert(d.latest.anomaly.hits.some(h=>h.metric==='events'&&h.new));
+ assert.deepEqual(d.latest.queries.map(q=>q.name),['totals','overview','tags']);
+ sources.anomaly_demo=d;
+}
 if(process.argv.includes('--fleet')){
  const data=JSON.parse(read('target/fleet-recording.json'));
  for(const key of ['sales','catalog']){

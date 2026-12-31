@@ -5,7 +5,7 @@
 <span id="connection" role="status">Bağlanıyor</span><button id="notify">Bildirimleri aç</button><button id="theme" aria-label="Temayı değiştir">◐</button></nav></header>
 <main><div class="heading"><div><small>POSTGRESQL / WAL</small><h1>Canlı veri kökeni</h1></div>
 <div class="controls"><span id="updated"></span><button id="pause">Görünümü duraklat</button></div></div>
-<div id="storage" hidden><label id="picker" hidden>Veritabanı <select id="source"></select></label><span id="history"></span><span id="delivery"></span><span id="rules"></span></div>
+<div id="storage" hidden><label id="picker" hidden>Veritabanı <select id="source"></select></label><span id="history"></span><span id="delivery"></span><span id="rules"></span><span id="model"></span><span id="traces"></span></div>
 <section class="stats" aria-label="Oturum toplamları">
 <article>WAL olayı<b id="events">—</b><small>Oturum boyunca</small></article>
 <article>Tamamlanan işlem<b id="transactions">—</b><small>Oturum boyunca</small></article>
@@ -20,17 +20,23 @@
 <button type="submit">Analiz et</button>
 <button type="button" id="range-hour">Son saat</button>
 <button type="button" id="range-day">Son 24 saat</button></form>
+<form id="lookup"><label>Ölçüm zamanı <input id="asof" type="datetime-local" step="0.001" required></label><button>O andaki haritayı aç</button><span id="lookup-status" role="status"></span></form>
 <p id="range-summary" role="status"></p>
 <div id="range-scroll" tabindex="0" aria-label="Zaman dilimlerine göre geçmiş"><table id="range-table" hidden>
-<thead><tr><th>Dilim başlangıcı</th><th>Ölçüm</th><th>WAL olayı</th><th>İşlem</th><th>Hücre</th><th>Bildirim</th><th>En uzun ölçüm</th></tr></thead>
+<thead><tr><th>Köken</th><th>Dilim başlangıcı</th><th>Ölçüm</th><th>WAL olayı</th><th>İşlem</th><th>Hücre</th><th>Bildirim</th><th>En uzun ölçüm</th></tr></thead>
 <tbody id="range-rows"></tbody></table></div></div></section>
 <section class="box chart"><div class="top"><h2>Yazma ve sonuç değişimi</h2><small>Son 60 ölçüm</small></div>
 <div class="legend"><span>WAL olayı</span><span>Değişen hücre</span></div>
 <svg id="plot" role="img" aria-label="Ölçüm başına WAL olayı ve değişen hücre sayısı"></svg>
 <div class="axis"><span id="start"></span><span id="end"></span></div>
 <footer><span>Son güvenli LSN <code id="lsn">—</code></span><span>Okuma öncesi WAL mesafesi <code id="lag">—</code></span></footer></section>
+<section id="dependencies" class="box" hidden>
+<div class="top"><h2 tabindex="-1" id="map-title">Bağımlılık haritası</h2><small id="stamp"></small><button id="recent" hidden>Son harekete dön</button></div>
+<p id="spike" hidden></p>
+<div id="map-scroll" tabindex="0" aria-label="Tablolardan sonuçlara giden bağlantılar"><svg id="map" role="group" aria-labelledby="map-title"></svg></div>
+<p id="focus" role="status"></p></section>
 <div class="columns">
-<section class="box"><div class="top"><h2 id="query-title">Sorgu etkisi</h2><button id="recent" hidden>Son harekete dön</button><small id="at"></small></div>
+<section class="box"><div class="top"><h2 id="query-title">Sorgu etkisi</h2><small id="at"></small></div>
 <p id="summary">Ölçüm bekleniyor.</p><div id="queries"></div></section>
 <section class="box"><div class="top"><h2>Etki bildirimleri</h2><small>Son 25</small></div>
 <div id="alerts" aria-live="polite"></div></section></div>

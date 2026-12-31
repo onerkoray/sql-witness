@@ -3,6 +3,17 @@ use super::{Context, ExitCode, Json, PathBuf, Result, emit, ensure, json, now};
 use rusqlite::{Connection, OpenFlags, params};
 use std::fmt::Write;
 
+pub(super) fn reader(path: &std::path::Path) -> Result<Connection> {
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;")?;
+    ensure!(
+        db.query_row("PRAGMA application_id", [], |r| r.get::<_, i64>(0))?
+            == super::store::STORE_ID,
+        "SQL Witness geçmişi gerekli"
+    );
+    Ok(db)
+}
+
 #[derive(clap::Args)]
 pub(crate) struct History {
     /// İzleyicinin SQLite ölçüm dosyası
@@ -43,17 +54,14 @@ impl History {
             step > 0 && (span - 1) / step < 240,
             "1–240 zaman dilimi gerekli"
         );
-        let db = Connection::open_with_flags(&self.history, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;")?;
-        ensure!(
-            db.query_row("PRAGMA application_id", [], |r| r.get::<_, i64>(0))?
-                == super::store::STORE_ID,
-            "SQL Witness geçmişi gerekli"
-        );
+        let db = reader(&self.history)?;
         let mut stmt=db.prepare("SELECT (time_ms-?1)/?3, count(*), sum(json_extract(report,'$.events')),
             sum(json_extract(report,'$.transactions')),sum(json_extract(report,'$.changed_cells')),
             sum(kind='impact'),sum(json_extract(report,'$.poll_ms')),max(json_extract(report,'$.poll_ms')),
-            max(json_extract(report,'$.wal_distance_bytes')),min(time_ms),max(time_ms)
+            max(json_extract(report,'$.wal_distance_bytes')),min(time_ms),max(time_ms),
+            coalesce(max(time_ms) FILTER (WHERE kind='impact' AND NOT coalesce(json_extract(report,'$.wal_deferred'),0)),
+                     max(time_ms) FILTER (WHERE kind!='idle' AND NOT coalesce(json_extract(report,'$.wal_deferred'),0)),
+                     max(time_ms) FILTER (WHERE NOT coalesce(json_extract(report,'$.wal_deferred'),0)))
             FROM measurements WHERE time_ms>=?1 AND time_ms<?2 GROUP BY 1 ORDER BY 1")?;
         let mut rows = stmt.query(params![self.from_ms, self.to_ms, step])?;
         let mut bins = Vec::new();
@@ -74,7 +82,7 @@ impl History {
             peak[1] = peak[1].max(v[7]);
             first.get_or_insert(row.get::<_, i64>(9)?);
             last = Some(row.get::<_, i64>(10)?);
-            bins.push(json!({"time_ms":t,"samples":v[0],"events":v[1],"transactions":v[2],"cells":v[3],"alerts":v[4],"avg_poll_ms":v[5] as f64/v[0] as f64,"max_poll_ms":v[6],"max_wal_bytes":v[7]}));
+            bins.push(json!({"time_ms":t,"inspect_ms":row.get::<_,Option<i64>>(11)?,"samples":v[0],"events":v[1],"transactions":v[2],"cells":v[3],"alerts":v[4],"avg_poll_ms":v[5] as f64/v[0] as f64,"max_poll_ms":v[6],"max_wal_bytes":v[7]}));
         }
         Ok(
             json!({"from_ms":self.from_ms,"to_ms":self.to_ms,"bucket_ms":step,"first_ms":first,"last_ms":last,

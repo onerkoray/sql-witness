@@ -166,11 +166,16 @@ def exercise(exe, bindir, openssl, folder, docker):
         """)
         if args.wide:
             return wide_scan(admin_query, run, example, args.wide, cmd(exe, "--version"), version)
-        if args.watch_test or args.watch_ui or args.fleet_test or args.soak_seconds:
+        if args.observe_test or args.watch_test or args.watch_ui or args.fleet_test or args.soak_seconds:
             import watch_test
             password = secrets.token_urlsafe(36)
             admin_query(f"CREATE ROLE witness_wal LOGIN REPLICATION PASSWORD '{password}'")
             admin_query(example("pg-wal.sql"))
+            if args.observe_test:
+                import observe_test
+                result = observe_test.exercise(admin_query, [exe,"pg-track",*base[2:10],"--ca",ca],
+                                                dict(auth, SQL_WITNESS_WAL_PASSWORD=password), folder, args.upgrade_from)
+                return dict(engine=cmd(exe,"--version"),server="PostgreSQL "+version,**result)
             if args.soak_seconds:
                 import watch_soak
                 result = watch_soak.exercise(admin_query, [exe,"pg-track",*base[2:10],"--ca",ca],
@@ -488,6 +493,8 @@ if __name__ == "__main__":
     parser.add_argument("--load", action="store_true")
     parser.add_argument("--fleet-test", action="store_true", help="Check two databases, webhook recovery and history in Chrome")
     parser.add_argument("--soak-seconds", type=int, help="Sustain 8 local writers and exercise recovery (10 to 86400 seconds)")
+    parser.add_argument("--upgrade-from", type=Path, help="Seed --observe-test with a previous SQL Witness executable")
+    parser.add_argument("--observe-test", action="store_true", help="Verify anomalies, historical queries and OTLP on loopback")
     parser.add_argument("--watch-test", action="store_true", help="Check the continuous pgoutput consumer on a disposable cluster")
     parser.add_argument("--watch-ui", action="store_true", help="Also test the live dashboard in Chrome")
     parser.add_argument("--wal-load", action="store_true", help="Run concurrent writers against a disposable pgoutput slot")

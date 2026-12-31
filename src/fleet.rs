@@ -56,6 +56,9 @@ struct Source {
     ca: Option<PathBuf>,
     password_env: String,
     wal_password_env: String,
+    #[serde(default)]
+    anomaly: bool,
+    otlp_env: Option<String>,
     webhook_env: Option<String>,
     rules: Option<PathBuf>,
 }
@@ -131,6 +134,8 @@ impl Fleet {
                     min_cells: Some(self.min_cells),
                     retries: Some(self.retries),
                     history: Some(self.state_dir.join(format!("{name}.sqlite"))),
+                    anomaly: row.anomaly,
+                    otlp_env: row.otlp_env,
                     webhook_env: row.webhook_env,
                     rules: row.rules.map(|p| base.join(p)),
                     credentials: Some((row.password_env, row.wal_password_env)),

@@ -53,9 +53,27 @@ def exercise(exe):
         for key in expected[0]:
             assert totals[key]==sum(row[key] for row in expected)
         assert output["first_ms"]==START and output["last_ms"]==START+24*HOUR-1000
+        # Equal timestamps, deferred reads and details hidden at capture time.
+        end = START + 24*HOUR
+        with closing(sqlite3.connect(db)) as con:
+            for seq, deferred in [(1, False), (2, False), (3, True)]:
+                ts = end + int(deferred)
+                report = dict(time_ms=ts, generation=seq, wal_deferred=deferred,
+                              cursor="secret", changed_cells=0, kind="idle")
+                con.execute("INSERT INTO measurements(time_ms,kind,report) VALUES(?,?,?)",
+                            (ts, "idle", json.dumps(report)))
+            con.commit()
+        cmd = [exe, "pg-lineage", "--history", db, "--at-ms", str(end+1)]
+        point = json.loads(subprocess.check_output(cmd))
+        assert point["time_ms"] == end and point["generation"] == 2
+        assert "queries" not in point and "secret" not in json.dumps(point)
+        assert subprocess.run([*cmd,"--node","a"],capture_output=True).returncode == 2
+        bins = json.loads(subprocess.check_output([exe, "pg-history", "--history", db,
+            "--from-ms",str(end),"--to-ms",str(end+2),"--bucket-ms","1"]))["buckets"]
+        assert [b["inspect_ms"] for b in bins] == [end,None]
         return dict(engine=subprocess.check_output([exe,"--version"],text=True).strip(),
                     scope="generated_history",samples=86400,buckets=24,elapsed_ms=elapsed,
-                    independent_sums_equal=True)
+                    as_of_ties=True, deferred_skipped=True, independent_sums_equal=True)
 
 
 if __name__=="__main__":

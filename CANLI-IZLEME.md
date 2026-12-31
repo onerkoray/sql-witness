@@ -16,6 +16,8 @@ target/release/sql-witness pg-track --host localhost --database demo --user witn
 
 Terminalin hata akışına yazılan `http://127.0.0.1:…` adresini aç. Bu adres rastgele bir erişim yolu içerir. Paylaşma ve dış ağlara yönlendirme. Paneli kapatmak veya duraklatmak izleyiciyi durdurmaz. İzleyiciyi sonlandırmak için Ctrl+C kullan. Sonraki çalıştırmada aynı durum dosyası ve bildirim diziniyle devam et. Sorgu tanımları başlangıçta yüklenir. Değiştirdiğinde süreci yeniden başlat.
 
+0.18.0 geliştirme sürümünde [anomali tespiti, arşiv haritası ve OpenTelemetry](GOZLEMLENEBILIRLIK.md) için ek seçenekler vardır. Kararlı 0.17.0 paketiyle bu seçenekleri kullanma.
+
 ## Etkiyi gözle
 
 İlk ölçümden sonra ayrı bir yazıcı oturumunda bu üç işlemi sırayla çalıştır. Her seferinde paneldeki ölçüm saatinin yenilenmesini bekle.

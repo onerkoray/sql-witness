@@ -70,6 +70,7 @@ jobs:
           done
           python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --watch-ui
           python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --fleet-test
+          python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --observe-test
           python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --soak-seconds 30
-          node scripts/build-watch.mjs target/watch-preview.html --fleet
+          node scripts/build-watch.mjs target/watch-preview.html --fleet --observe
           node scripts/fleet-test.mjs --offline target/watch-preview.html

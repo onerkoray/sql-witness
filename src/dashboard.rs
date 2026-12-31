@@ -182,6 +182,9 @@ impl Panel {
 fn serve_range(mut client: TcpStream, route: &str, histories: &Histories) -> Result<()> {
     let parts: Vec<_> = route.split('/').collect();
     let result = match &parts[..] {
+        ["lineage", name, at] => histories
+            .get(*name)
+            .and_then(|p| super::lineage::snapshot(p, at.parse().ok()?).ok()),
         ["range", name, start, end] => histories
             .get(*name)
             .and_then(|p| super::History::request(p.clone(), start, end).ok()),
@@ -246,7 +249,7 @@ fn serve(
             generated = super::analysis::metrics(&snapshot)?;
             ("text/plain; version=0.0.4; charset=utf-8", &generated)
         }
-        Some(route) if route.starts_with("range/") => {
+        Some(route) if route.starts_with("range/") || route.starts_with("lineage/") => {
             if let Err(e) = send.try_send((stream, route.to_owned())) {
                 let (mut stream, _) = match e {
                     std::sync::mpsc::TrySendError::Full(job)

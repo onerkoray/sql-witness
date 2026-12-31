@@ -15,6 +15,13 @@ use std::{
 
 #[path = "watch_analysis.rs"]
 mod analysis;
+#[path = "watch_anomaly.rs"]
+mod anomaly;
+#[path = "watch_lineage.rs"]
+mod lineage;
+#[path = "watch_otlp.rs"]
+mod otlp;
+pub(crate) use lineage::Lineage;
 #[path = "watch_rules.rs"]
 mod rules;
 pub(crate) use analysis::History;
@@ -58,6 +65,12 @@ pub(super) struct WatchOptions {
     /// Koşullu alarm kuralları (JSON), --min-cells yerine kullanılır
     #[arg(long, requires = "history", conflicts_with = "min_cells")]
     rules: Option<PathBuf>,
+    /// Son 60 ölçüm üzerinden otomatik sıçrama tespiti
+    #[arg(long, requires = "history")]
+    anomaly: bool,
+    /// OTLP/HTTP iz adresini içeren ortam değişkeninin adı
+    #[arg(long, requires = "history")]
+    otlp_env: Option<String>,
     /// HTTPS webhook adresini içeren ortam değişkeninin adı
     #[arg(long, requires = "history")]
     webhook_env: Option<String>,

@@ -81,6 +81,8 @@ enum Command {
     PgTrack(Box<audit::track::journal::Options>),
     /// Kalıcı PostgreSQL izleme ölçümlerini zaman aralığına göre özetle
     PgHistory(audit::track::journal::watch::History),
+    /// Geçmiş bir ölçümde kaynak ve sorgu bağımlılıklarını göster
+    PgLineage(audit::track::journal::watch::Lineage),
     /// Birden fazla PostgreSQL veritabanını tek yerel panelde izle
     PgMonitor(audit::track::journal::watch::Fleet),
     /// PostgreSQL üzerinde iki sorguyu tek salt okunur anlık görüntüde çalıştır
@@ -248,6 +250,7 @@ fn evaluate(args: &Args) -> Result<Report> {
     );
     let (db, before, after) = match &args.command {
         Command::PgHistory(_)
+        | Command::PgLineage(_)
         | Command::PgMonitor(_)
         | Command::PgTrack(_)
         | Command::Track(_)
@@ -324,6 +327,9 @@ fn evaluate(args: &Args) -> Result<Report> {
     Ok(report)
 }
 fn run(args: Args) -> Result<ExitCode> {
+    if let Command::PgLineage(o) = &args.command {
+        return o.run(args.counts_only);
+    }
     if let Command::PgHistory(o) = &args.command {
         return o.run();
     }

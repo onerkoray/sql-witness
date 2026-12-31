@@ -1,6 +1,8 @@
-# SQL Witness · 0.17.0
+# SQL Witness · 0.18.0-dev.1
 
-[**Kararlı sürümü indir**](https://github.com/onerkoray/sql-witness/releases/tag/v0.17.0) · [Sürüm notları](SURUM-0.17.0.md) · [Canlı panel örneği](https://sqlwitness.korayoner.dev/#monitor) · [Çevrimdışı panel](SQL-Witness-Watch.html)
+[**Kararlı 0.17.0 sürümünü indir**](https://github.com/onerkoray/sql-witness/releases/tag/v0.17.0) · [Sürüm notları](SURUM-0.17.0.md) · [Canlı panel örneği](https://sqlwitness.korayoner.dev/#monitor) · [Çevrimdışı panel](SQL-Witness-Watch.html)
+
+Bu dal [0.18.0 geliştirme önizlemesini](GOZLEMLENEBILIRLIK.md) içerir. İzleyici olağan dışı artışları kendi geçmişinden öğrenir. `pg-lineage` ile belirli bir andaki bağımlılıkları sorgulayabilir, panelde bir tablodan beslenen sonuçları seçebilir ve izleri OpenTelemetry alıcısına gönderebilirsin.
 
 PostgreSQL yazmalarının hangi sorguları ve sonuç hücrelerini etkilediğini izle. `pg-track --watch` tek veritabanını, `pg-monitor` 16 kaynağa kadar ayrı WAL bağlantılarını yönetir. `pg-history` ile kalıcı ölçümleri bir zaman aralığında karşılaştır. [Kurulum ve izleme kılavuzu](CANLI-IZLEME.md) alarm kurallarını, webhook teslimini ve Prometheus ayarlarını içerir.
 

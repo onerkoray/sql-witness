@@ -12,26 +12,44 @@ impl Hook {
     fn parse(url: String) -> Result<Self> {
         let uri = url
             .parse::<ureq::http::Uri>()
-            .map_err(|_| anyhow::anyhow!("Webhook adresi geçersiz"))?;
-        let authority = uri.authority().context("Webhook sunucusu eksik")?;
+            .map_err(|_| anyhow::anyhow!("Hedef adresi geçersiz"))?;
+        let authority = uri.authority().context("Hedef sunucusu eksik")?;
         ensure!(
             !authority.as_str().contains('@')
                 && !url.contains('#')
                 && (uri.scheme_str() == Some("https")
                     || (uri.scheme_str() == Some("http") && uri.host() == Some("127.0.0.1"))),
-            "Webhook için HTTPS veya yerel 127.0.0.1 adresi gerekli"
+            "Aktarım için HTTPS veya yerel 127.0.0.1 adresi gerekli"
         );
         Ok(Self {
             key: hash(url.as_bytes()),
             url,
         })
     }
-    fn worker(self, path: &Path) -> Result<Worker> {
+    fn from_env(key: &Option<String>) -> Result<Option<Self>> {
+        key.as_ref()
+            .map(|key| {
+                ensure!(
+                    !key.is_empty() && key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_'),
+                    "Aktarım ortam değişkeni adı geçersiz"
+                );
+                Self::parse(std::env::var(key).context("Aktarım ortam değişkeni eksik")?)
+            })
+            .transpose()
+    }
+    fn worker(self, path: &Path, traces: bool) -> Result<Worker> {
         let db = Connection::open(path)?;
         db.busy_timeout(Duration::from_secs(5))?;
         let (send, recv) = mpsc::sync_channel(1);
         let handle = thread::Builder::new()
-            .name("impact-delivery".into())
+            .name(
+                if traces {
+                    "trace-delivery"
+                } else {
+                    "impact-delivery"
+                }
+                .into(),
+            )
             .spawn(move || -> Result<()> {
                 // Initialize the same process-wide TLS provider as the PostgreSQL client.
                 let _ = rustls::ClientConfig::builder();
@@ -55,7 +73,11 @@ impl Hook {
                     ) {
                         return Ok(());
                     }
-                    active = self.deliver(&db, &client)?;
+                    active = if traces {
+                        super::otlp::deliver(&db, &client, &self.url, &self.key)?
+                    } else {
+                        self.deliver(&db, &client)?
+                    };
                 }
             })?;
         Ok(Worker {
@@ -111,6 +133,9 @@ pub(super) struct Store {
     keep: u32,
     endpoint: Option<String>,
     worker: Option<Worker>,
+    anomaly: bool,
+    otlp: Option<String>,
+    exporter: Option<Worker>,
     owner: String,
     rules: Option<super::rules::Rules>,
     next: Json,
@@ -126,18 +151,9 @@ impl Store {
             .as_deref()
             .map(super::rules::Rules::load)
             .transpose()?;
-        let hook = o
-            .live
-            .webhook_env
-            .as_ref()
-            .map(|key| {
-                ensure!(
-                    !key.is_empty() && key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_'),
-                    "Webhook ortam değişkeni adı geçersiz"
-                );
-                Hook::parse(std::env::var(key).context("Webhook ortam değişkeni eksik")?)
-            })
-            .transpose()?;
+        let hook = Hook::from_env(&o.live.webhook_env)?;
+        let collector = Hook::from_env(&o.live.otlp_env)?;
+        let otlp = collector.as_ref().map(|h| h.key.clone());
         let endpoint = hook.as_ref().map(|h| h.key.clone());
         let s = &o.server;
         let owner = hash(&serde_json::to_vec(&(
@@ -189,43 +205,73 @@ impl Store {
         );
         tx.execute_batch("CREATE INDEX IF NOT EXISTS history_time ON measurements(time_ms);
             CREATE TABLE IF NOT EXISTS alarm_state (id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL);")?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS trace_queue(id TEXT PRIMARY KEY,endpoint TEXT NOT NULL,body TEXT NOT NULL,attempts INTEGER DEFAULT 0,due INTEGER DEFAULT 0);
+        CREATE INDEX IF NOT EXISTS trace_due ON trace_queue(endpoint,due);
+        CREATE TABLE IF NOT EXISTS trace_stats(id INTEGER PRIMARY KEY CHECK(id=1), sent INTEGER NOT NULL,dropped INTEGER NOT NULL);
+        INSERT OR IGNORE INTO trace_stats VALUES(1,0,0);")?;
+        if let Some(key) = &otlp {
+            ensure!(
+                tx.query_row(
+                    "SELECT count(*) FROM trace_queue WHERE endpoint!=?1",
+                    [key],
+                    |r| r.get::<_, i64>(0)
+                )? == 0,
+                "Bekleyen izler için önceki OTLP hedefi gerekli"
+            );
+        }
         tx.commit()?;
-        let worker = hook.map(|h| h.worker(path)).transpose()?;
+        let worker = hook.map(|h| h.worker(path, false)).transpose()?;
+        let exporter = collector.map(|h| h.worker(path, true)).transpose()?;
         Ok(Some(Self {
             db,
             keep: o.live.keep.unwrap_or(10000),
             endpoint,
             worker,
+            exporter,
+            otlp,
+            anomaly: o.live.anomaly,
             owner,
             rules,
             next: Json::Null,
         }))
     }
     pub(super) fn decide(&mut self, report: &mut Json) -> Result<()> {
-        if let Some(rules) = &self.rules {
+        if self.rules.is_some() || self.anomaly {
             let state: Option<String> = self
                 .db
                 .query_row("SELECT state FROM alarm_state WHERE id=1", [], |r| r.get(0))
                 .optional()?;
-            let previous = state
+            let previous: Json = state
                 .map(|s| serde_json::from_str(&s))
                 .transpose()?
                 .unwrap_or(Json::Null);
             if report["wal_deferred"] == true {
                 self.next = previous;
             } else {
-                self.next = rules.apply(report, previous)?;
+                let mut prior = previous;
+                let model = prior
+                    .as_object_mut()
+                    .and_then(|s| s.remove("detector"))
+                    .unwrap_or_default();
+                if let Some(rules) = &self.rules {
+                    self.next = rules.apply(report, prior)?;
+                }
+                if self.anomaly {
+                    self.next["detector"] = super::anomaly::apply(report, &model)?;
+                }
             }
         }
         Ok(())
     }
     pub(super) fn envelope(&self, report: &Json) -> Json {
-        json!({"owner":self.owner,"endpoint":self.endpoint,"report":report,"progress":self.next})
+        json!({"owner":self.owner,"endpoint":self.endpoint,"otlp":self.otlp,"report":report,"progress":self.next})
     }
     pub(super) fn replay(&mut self, pending: &Json) -> Result<()> {
         ensure!(
-            pending["owner"] == self.owner && pending["endpoint"] == json!(self.endpoint),
-            "Bekleyen ölçümün kaynağı veya webhook hedefi farklı"
+            pending["owner"] == self.owner
+                && pending["endpoint"] == json!(self.endpoint)
+                && pending["otlp"] == json!(self.otlp),
+            "Bekleyen ölçümün kaynağı veya aktarım hedefi farklı"
         );
         self.next = pending["progress"].clone();
         self.record(&pending["report"])
@@ -249,6 +295,9 @@ impl Store {
             } else {
                 tx.execute("DELETE FROM alarm_state", [])?;
             }
+            if let Some(key) = &self.otlp {
+                super::otlp::enqueue(&tx, key, &id, report)?;
+            }
             if let Some(endpoint) = &self.endpoint
                 && report["alert"] == true
             {
@@ -256,6 +305,7 @@ impl Store {
                 for key in [
                     "source",
                     "alarms",
+                    "anomaly",
                     "time_ms",
                     "generation",
                     "events",
@@ -279,12 +329,14 @@ impl Store {
         }
         tx.commit()?;
         self.next = Json::Null;
-        if let Some(worker) = &self.worker
-            && let Some(send) = &worker.send
+        for send in [&self.worker, &self.exporter]
+            .into_iter()
+            .flatten()
+            .filter_map(|w| w.send.as_ref())
         {
             ensure!(
                 !matches!(send.try_send(()), Err(TrySendError::Disconnected(_))),
-                "Webhook işçisi durdu. Bildirimler kuyrukta saklanıyor"
+                "Aktarım işçisi durdu. Bildirimler kuyrukta saklanıyor"
             );
         }
         Ok(())
@@ -297,9 +349,16 @@ impl Store {
             [],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )?;
-        Ok(
-            json!({"stored":rows,"keep":self.keep,"webhook":self.endpoint.is_some(),"pending":pending,"delivered":delivered,"retrying":failures}),
-        )
+        let mut result = json!({"stored":rows,"keep":self.keep,"webhook":self.endpoint.is_some(),"pending":pending,"delivered":delivered,"retrying":failures});
+        if self.otlp.is_some() {
+            let (sent, dropped, queued): (i64, i64, i64) = self.db.query_row(
+                "SELECT sent,dropped,(SELECT count(*) FROM trace_queue) FROM trace_stats",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )?;
+            result["otlp"] = json!({"sent":sent,"dropped":dropped,"pending":queued});
+        }
+        Ok(result)
     }
     pub(super) fn restore(&self) -> Result<Vec<Json>> {
         let mut stmt=self.db.prepare("SELECT report FROM measurements WHERE seq IN (

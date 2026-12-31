@@ -1,0 +1,124 @@
+"""Real disposable pgoutput, durable restarts and a loopback OTLP/HTTP receiver."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import re
+import subprocess
+from threading import Thread
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def exercise(admin, base, auth, folder, previous=None):
+    try:
+        from google.protobuf.json_format import Parse
+        from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
+    except ImportError:
+        Parse = None
+    requests = []
+
+    class Receiver(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            assert self.path == "/v1/traces"
+            assert self.headers.get_content_type() == "application/json"
+            raw = self.rfile.read(int(self.headers["Content-Length"]))
+            assert all(v not in raw for v in [b"SELECT ", b"wal_sales", b"cursor", b"samples",
+                                              auth["SQL_WITNESS_WAL_PASSWORD"].encode()])
+            if Parse:
+                # OTLP JSON uses hex IDs, protobuf JSON uses base64 for bytes.
+                import base64
+                message = json.loads(raw)
+                for item in message["resourceSpans"][0]["scopeSpans"][0]["spans"]:
+                    for key in ("spanId", "traceId"):
+                        item[key] = base64.b64encode(bytes.fromhex(item[key])).decode()
+                parsed = Parse(json.dumps(message), ExportTraceServiceRequest())
+                assert len(parsed.resource_spans[0].scope_spans[0].spans[0].trace_id) == 16
+            body = json.loads(raw)["resourceSpans"][0]
+            span, = body["scopeSpans"][0]["spans"]
+            assert re.fullmatch("[0-9a-f]{32}", span["traceId"])
+            assert re.fullmatch("[0-9a-f]{16}", span["spanId"])
+            assert int(span["startTimeUnixNano"]) <= int(span["endTimeUnixNano"])
+            requests.append(span)
+            self.send_response(503 if len(requests) == 2 else 200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"partialSuccess":{"rejectedSpans":"1"}}' if len(requests) == 4 else b'{}')
+
+    history = folder / "observe.sqlite"
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Receiver)
+    Thread(target=server.serve_forever, daemon=True).start()
+    env = dict(auth, SW_TRACE=f"http://127.0.0.1:{server.server_port}/v1/traces")
+    rules = folder / "rules.json"
+    rules.write_text(json.dumps([dict(name="very_busy", metric="events", min=500)]), encoding="utf8")
+    flags = [*base, "--manifest", ROOT / "examples/pg-wal.json", "--state", folder / "observe.swtrack",
+             "--wal-slot", "sw_test", "--publication", "sw_test_pub", "--wal-user", "witness_wal",
+             "--ack-wal", "--watch", "--interval-ms", "100", "--history", history, "--rules", rules,
+             "--anomaly", "--otlp-env", "SW_TRACE", "--max-polls"]
+
+    def run(*args, code=0, override=None):
+        p = subprocess.run(args, env=override or env, capture_output=True, timeout=45)
+        assert p.returncode == code, (p.returncode, p.stderr[-500:])
+        assert b"/v1/traces" not in p.stdout + p.stderr
+        return list(map(json.loads, p.stdout.splitlines())) if not code else []
+
+    def lookup(at, *extra, code=0):
+        return run(base[0], "pg-lineage", "--history", history, "--at-ms", str(at), *extra, code=code)
+
+    try:
+        run(*flags, "1", code=2, override=dict(env, SW_TRACE="http://external.invalid/v1/traces"))
+        if previous:
+            seed, = run(previous, *flags[1:flags.index("--anomaly")], "--max-polls", "1")
+            assert seed["kind"] == "baseline" and len(lookup(seed["time_ms"])[0]["queries"]) == 3
+            admin("UPDATE wal_tags SET label='seed'")
+        warm = run(*flags, "16")
+        assert warm[-1]["anomaly"]["samples"] >= 12
+        assert warm[-1]["history"]["otlp"]["sent"] == 1
+        admin("UPDATE wal_sales SET amount=amount+1 WHERE id<=96")
+        burst, = run(*flags, "1")
+        assert burst["alert"] and burst["alarms"] == [] and burst["changed_cells"] == 17
+        hits = {h["metric"]: h for h in burst["anomaly"]["hits"]}
+        assert hits["events"]["observed"] == 96 and hits["events"]["median"] == 0
+        assert hits["changed_cells"]["new"]
+        run(*flags, "1", code=2, override=dict(env, SW_TRACE=env["SW_TRACE"]+"-other"))
+        settled = run(*flags, "18")
+        assert settled[-1]["history"]["otlp"] == dict(pending=0, sent=2, dropped=0)
+        assert len(requests) == 3 and requests[1] == requests[2]
+        events = [e["name"] for e in requests[1]["events"]]
+        assert events.count("sqlwitness.query") == 3 and events.count("sqlwitness.anomaly") >= 2
+        t = burst["time_ms"]
+        lookup((seed if previous else warm[0])["time_ms"] - 1, code=2)
+        lookup(t, "--node", "unknown", code=2)
+        assert lookup(t-1)[0]["changed_cells"] == 0
+        up, = lookup(t, "--node", "overview", "--direction", "upstream")
+        assert up["selected_nodes"] == ["overview", "public.wal_sales", "totals"]
+        assert up["queries"][0]["delta"]["columns"] == {"total": 16}
+        assert "samples" not in up["queries"][0]["delta"]
+        down, = lookup(t, "--node", "totals", "--direction", "downstream")
+        assert down["selected_nodes"] == ["overview", "totals"]
+        assert lookup(t, "--counts-only")[0]["queries"] is None
+        admin("UPDATE wal_tags SET label='beta'")
+        final = run(*flags, "4")
+        assert final[-1]["history"]["otlp"]["dropped"] == 1 and len(requests) == 4
+        assert lookup(t)[0]["changed_cells"] == 17
+        summary, = run(base[0], "pg-history", "--history", history, "--from-ms", str(t),
+                       "--to-ms", str(settled[-1]["time_ms"]+1), "--bucket-ms", "60000")
+        assert summary["buckets"][0]["inspect_ms"] == t
+        # Keep only synthetic measurements for the optional offline walkthrough.
+        if not previous:
+            reports = [*warm, burst]
+            capture = dict(kind=burst["kind"], latest=burst, last_change=burst, alerts=[burst],
+                           interval_ms=100, samples=[dict(time_ms=r["time_ms"], events=r["events"],
+                           cells=r["changed_cells"]) for r in reports],
+                           totals=dict(events=sum(r["events"] for r in reports),
+                                       cells=sum(r["changed_cells"] for r in reports),
+                                       transactions=sum(r["transactions"] for r in reports), alerts=1))
+            (ROOT / "target").mkdir(exist_ok=True)
+            (ROOT / "target/anomaly-recording.json").write_text(json.dumps(capture), encoding="utf8")
+        return dict(upgrade=bool(previous), protobuf_schema=bool(Parse), events=96, cells=17, anomaly_restart=True, as_of=True, otlp_retry=True,
+                    endpoint_binding=True, partial_rejection=True, private_lookup=True)
+    finally:
+        server.shutdown()
+        server.server_close()

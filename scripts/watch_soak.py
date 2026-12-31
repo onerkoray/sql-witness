@@ -25,7 +25,7 @@ def exercise(admin, base, auth, folder, seconds):
     flags = [*base, "--manifest", ROOT / "examples/pg-wal.json", "--wal-user", "witness_wal",
              "--wal-slot", "sw_test", "--publication", "sw_test_pub", "--watch", "--ack-wal",
              "--interval-ms", "200"]
-    watched = [*flags, "--state", state, "--history", history, "--rules", rules, "--keep", "1000000"]
+    watched = [*flags, "--state", state, "--history", history, "--anomaly", "--rules", rules, "--keep", "1000000"]
     proc = subprocess.Popen([*watched, "--dashboard", "0"], env=auth, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE)
     messages = Queue()
@@ -60,6 +60,8 @@ def exercise(admin, base, auth, folder, seconds):
         deadline = start + seconds
         disconnects = retries = tx = events = alarms = cells = scrapes = 0
         polls = []
+        archived = None
+        lookups = 0
         with ThreadPoolExecutor(max_workers=8) as pool:
             writers = [pool.submit(write, i) for i in range(8)]
             while True:
@@ -74,7 +76,17 @@ def exercise(admin, base, auth, folder, seconds):
                 cells += r["changed_cells"]
                 polls.append(r["poll_ms"])
                 alarms += int(r["alert"])
+                if r["events"] and not r["wal_deferred"] and archived is None:
+                    archived = r
                 if len(polls) % 20 == 1:
+                    if archived:
+                        with http.open(url + f"lineage/default/{archived['time_ms']}", timeout=10) as reply:
+                            point = json.load(reply)
+                            assert point["time_ms"] == archived["time_ms"]
+                            assert point["changed_cells"] == archived["changed_cells"]
+                            assert point["anomaly"] == archived["anomaly"]
+                            assert [q["name"] for q in point["queries"]] == ["totals", "overview", "tags"]
+                            lookups += 1
                     with http.open(url + "metrics", timeout=10) as reply:
                         body = reply.read().decode()
                         assert 'sql_witness_up{source="default"} 1' in body
@@ -113,6 +125,7 @@ def exercise(admin, base, auth, folder, seconds):
     assert totals["transactions"]==tx and len(result["buckets"])<=60
     replay=one(*watched,"--max-polls","1")
     assert replay["events"]==0 and replay["reused"]==3
+    assert replay["anomaly"]["samples"] >= 12 and lookups > 0
     full=folder/"full.swtrack"
     one(*flags,"--state",full,"--max-polls","1")
 
@@ -125,6 +138,6 @@ def exercise(admin, base, auth, folder, seconds):
     assert sha256(Path(base[0]).read_bytes()).hexdigest()==executable
     return dict(scope="local_synthetic",executable_sha256=executable,writers=8,interval_ms=200,duration_s=round(elapsed,2),
                 commits=tx,events=events,rollbacks=tx//25,polls=len(polls),alerts=alarms,
-                scrapes=scrapes,forced_disconnects=disconnects,retries=retries,replay_events=0,
+                scrapes=scrapes,as_of_lookups=lookups,forced_disconnects=disconnects,retries=retries,replay_events=0,
                 history_equal=True,full_refresh_equal=True,poll_p95_ms=polls[int(.95*len(polls))],
                 poll_max_ms=max(polls))

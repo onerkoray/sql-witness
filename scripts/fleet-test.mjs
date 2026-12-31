@@ -21,6 +21,13 @@ try{
     await page.click('#open-range');
     await page.waitForSelector('#range-table:not([hidden])');
     assert.match(await page.innerText('#range-summary'),source==='sales'?/191 WAL/:/36 WAL/);
+    await page.locator('#range-rows button:enabled').first().click();
+    await page.waitForFunction(()=>document.querySelector('#stamp').textContent.includes('Arşiv'));
+    assert.equal(await page.locator('#map path').count(),3);
+    await page.click('#recent');
+    await page.click('#lookup button');
+    await page.waitForFunction(()=>document.querySelector('#stamp').textContent.includes('Arşiv'));
+    await page.click('#recent');
     if(source==='catalog')await page.locator('#archive').screenshot({path:'target/range-'+width+'.png'});
     await page.click('#range-day');
     await page.waitForSelector('#range-table:not([hidden])');
@@ -33,10 +40,26 @@ try{
    assert.match(await page.innerText('#delivery'),source==='sales'?/6 teslim/:/kapalı/);
    assert.equal(await page.locator('.alert').count(),count);
    await page.locator('.alert').last().click();
+   assert.equal(await page.locator('#map [role=button]').count(),5);
+   const totals=page.locator('#map [aria-label^="totals"]');
+   await totals.press('Enter');
+   assert.match(await page.textContent('#focus'),/wal_sales.+1 bağlı sorgu/);
+   assert.equal(await page.locator('#map [role=button].dim').count(),2);
+   assert(await page.evaluate(()=>document.querySelector('#map-scroll').scrollWidth<=document.querySelector('#map-scroll').clientWidth));
+   if(source==='sales')await page.locator('#dependencies').screenshot({path:'target/lineage-map-'+width+'.png'});
+   await totals.press('Enter');
    assert.equal(await page.locator('details.affected').count(),source==='sales'?2:1);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
   if(offline){
+   if(await page.locator('option[value=anomaly_demo]').count()){
+    await page.selectOption('#source','anomaly_demo');
+    assert.match(await page.textContent('#spike'),/WAL olayı 96/);
+    assert.match(await page.textContent('#spike'),/Değişen hücre 17/);
+    assert.match(await page.textContent('#traces'),/OTLP/);
+    await page.locator('#map [aria-label^="totals"]').click();
+    await page.locator('#dependencies').screenshot({path:'target/anomaly-'+width+'.png'});
+   }
    await page.selectOption('#source','load_test');
    assert.equal(await page.textContent('#events'),'6.406');
    assert.equal(await page.textContent('#connection'),'Kaydedilmiş oturum');
