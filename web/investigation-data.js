@@ -1,0 +1,2 @@
+// Disposable PostgreSQL snapshots. No live connections.
+const investigationData={"hits":[{"observed":96,"median":0,"threshold":10},{"observed":17,"median":0,"threshold":5}],"rank":[["totals",16],["overview",1]],"snapshots":[{"time":1798709084017,"edges":[["public.wal_sales","totals"],["totals","overview"],["public.wal_tags","tags"]]},{"time":1798709087585,"edges":[["public.wal_sales","totals"],["public.wal_sales","overview"],["public.wal_tags","tags"]]},{"time":1798709087797,"edges":[["public.wal_sales","teams"],["teams","overview"],["public.wal_tags","tags"]]}]};

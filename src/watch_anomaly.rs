@@ -67,12 +67,108 @@ pub(super) fn apply(report: &mut Json, previous: &Json) -> Result<Json> {
         }
     }
     report["anomaly"] = json!({"samples":n,"minimum":MIN,"window":WINDOW,"hits":hits});
+    explain(report);
     Ok(json!(model))
+}
+
+// Keep attribution observational. A shared upstream table alone cannot
+// establish which individual write produced a result change.
+pub(super) fn explain(report: &mut Json) {
+    if report["anomaly"]["hits"]
+        .as_array()
+        .is_none_or(Vec::is_empty)
+    {
+        return;
+    }
+    let mut ranked = Vec::new();
+    let tables = report["changed_tables"].as_array();
+    let mut candidates = std::collections::BTreeSet::new();
+    let mut redefined = false;
+    for q in report["queries"].as_array().into_iter().flatten() {
+        redefined |= q["status"] == "redefined" || q["status"] == "baseline";
+        let cells = q["delta"]["changed_cells"].as_u64().unwrap_or(0);
+        if cells == 0 {
+            continue;
+        }
+        let sources: Vec<_> = q["sources"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|v| tables.is_some_and(|t| t.contains(*v)))
+            .filter_map(Json::as_str)
+            .collect();
+        candidates.extend(sources.iter().copied());
+        ranked.push(json!({"query":q["name"],"cells":cells,"columns":q["delta"]["columns"],"candidates":sources}));
+    }
+    ranked.sort_by_key(|v| std::cmp::Reverse(v["cells"].as_u64()));
+    let class = if report["queries"].is_null() {
+        "counts_only"
+    } else if redefined || report["removed_queries"].as_u64().unwrap_or(0) > 0 {
+        "definition_change"
+    } else if candidates.len() > 1 {
+        "multiple_sources"
+    } else if candidates.len() == 1 {
+        "single_source"
+    } else if report["changed_cells"] == 0 && report["events"] != 0 {
+        "writes_without_delta"
+    } else {
+        "insufficient_evidence"
+    };
+    let signals:Vec<_>=report["anomaly"]["hits"].as_array().into_iter().flatten().map(|h|{
+        json!({"metric":h["metric"],"above_median":h["observed"].as_f64().unwrap_or_default()-h["median"].as_f64().unwrap_or_default()})
+    }).collect();
+    let explanation = match class {
+        "single_source" => format!(
+            "Etkilenen sorgularla ilişkili tek değişen tablo {}.",
+            candidates.first().copied().unwrap_or_default()
+        ),
+        "multiple_sources" => format!(
+            "{} olası kaynak tablo var. Ölçüm katkılarını birbirinden ayırmıyor.",
+            candidates.len()
+        ),
+        "definition_change" => {
+            "Sorgu tanımları değişti. Veri yazmalarının etkisi tek başına belirlenemiyor.".into()
+        }
+        "counts_only" => "Gizli ölçümde kaynak ve sorgu adları saklanmadı.".into(),
+        "writes_without_delta" => "Yazmalara rağmen sonuç hücreleri aynı kaldı.".into(),
+        _ => "Bu ölçümle sıçrama belirli bir tabloya bağlanamıyor.".into(),
+    };
+    let mut summary = explanation;
+    if let Some(q) = ranked.first() {
+        summary.push_str(&format!(
+            " En fazla değişim {} sorgusunda görüldü ({} hücre).",
+            q["query"].as_str().unwrap_or_default(),
+            q["cells"]
+        ));
+    }
+    if signals
+        .iter()
+        .any(|s| s["metric"] == "poll_ms" || s["metric"] == "wal_distance_bytes")
+    {
+        summary.push_str(" Süre ve WAL mesafesi için sunucu yükünü ayrıca kontrol et.");
+    }
+    report["explanation"] = json!({"summary":summary,"evidence":class,"signals":signals,"candidate_tables":candidates,"ranked_queries":ranked,
+        "events":report["events"],"transactions":report["transactions"],"changed_cells":report["changed_cells"]});
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn attribution_only_uses_changed_ancestors() {
+        let mut r = json!({"anomaly":{"hits":[{"metric":"events","observed":15,"median":2}]},
+        "events":15,"changed_cells":6,"changed_tables":["a","b","irrelevant"],
+        "queries":[{"name":"x","sources":["b"],"delta":{"changed_cells":1}},
+        {"name":"y","sources":["a","quiet"],"delta":{"changed_cells":5}}]});
+        explain(&mut r);
+        assert_eq!(r["explanation"]["candidate_tables"], json!(["a", "b"]));
+        assert_eq!(r["explanation"]["ranked_queries"][0]["query"], "y");
+        assert_eq!(r["explanation"]["evidence"], "multiple_sources");
+        r["queries"] = Json::Null;
+        explain(&mut r);
+        assert_eq!(r["explanation"]["evidence"], "counts_only");
+        assert_eq!(r["explanation"]["candidate_tables"], json!([]));
+    }
     #[test]
     fn robust_and_restartable() -> Result<()> {
         let mut state = Json::Null;

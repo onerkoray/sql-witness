@@ -174,7 +174,7 @@ def exercise(exe, bindir, openssl, folder, docker):
             if args.observe_test:
                 import observe_test
                 result = observe_test.exercise(admin_query, [exe,"pg-track",*base[2:10],"--ca",ca],
-                                                dict(auth, SQL_WITNESS_WAL_PASSWORD=password), folder, args.upgrade_from)
+                                                dict(auth, SQL_WITNESS_WAL_PASSWORD=password), folder, args.upgrade_from, args.watch_ui)
                 return dict(engine=cmd(exe,"--version"),server="PostgreSQL "+version,**result)
             if args.soak_seconds:
                 import watch_soak

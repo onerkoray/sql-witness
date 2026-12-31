@@ -1,4 +1,4 @@
-# SQL Witness 0.18.0-dev.1 · Geçmişten etkiye
+# SQL Witness 0.18.0-dev.2 · Geçmişten etkiye
 
 Bu geliştirme önizlemesi 0.17.0 geçmiş dosyalarını okuyabilir. Deneme için [WAL kurulumundaki](CANLI-IZLEME.md) ayrı test veritabanını, okuma ve çoğaltma rollerini kullan. Çalışan bir izleyiciyle aynı yuvayı paylaşma. Mevcut bir izleyiciyi yükseltirken önce durdur, durum dosyasını ve SQLite geçmişini birlikte yedekle. Aynı dosya yolları, yuva ve gizlilik ayarlarıyla başlat.
 
@@ -46,6 +46,43 @@ Yalnızca yukarı yönlü sıçramalar izlenir. Süre, ölçümün yerel kayıtt
 
 Bir metrik eşiğe ulaştığında bir kez bildirim verir. Yeniden bildirim için önce eşiğin altına inmelidir. Açıkça tanımlanan `--rules` veya `--min-cells` ayrıca bildirim üretebilir. `anomaly.hits` gözlemi, medyanı, MAD değerini, eşiği ve yeni bir sıçrama olup olmadığını gösterir.
 
+### Alarmı açıklama
+
+Anomali içeren ölçümlerde `explanation.summary` olası nedeni açıklar. `signals` her metriğin medyandan ne kadar yükseldiğini, `ranked_queries` sorguları değişen hücre sayısına göre ve sütunlarıyla birlikte gösterir. Aday tablolar, o turda değişen tablolar ile etkilenen sorguların kaynaklarının kesişiminden gelir. Panelde bir sorgu adını seçerek yolunu vurgula.
+
+Örnekte 96 yazma olayı 16 takım toplamını ve bir genel toplamı değiştirir. Tek aday satış tablosudur. Birden çok adayda hücreleri tablolar arasında bölüştürmeyiz. Sorgu tanımı değişmişse veya eldeki kanıt yetersizse açıklama bunu belirtir. Bu gözlem belirli bir satır için nedensellik kanıtı sağlamaz. Gizli ölçümlerde ve gizli geçmiş sorgularında açıklama isim içermez.
+
+## Karşılaştırma
+
+Ölçüm geçmişinde bir aralık aç. **Önceki zaman** ve **Ölçüm zamanı** alanları ilk ve son kaydı gösterir. Tarihleri değiştirip **İki zamanı karşılaştır** düğmesine bas. **Önce** görünümünde kaldırılan bağlantılar kesikli çizgiyle, **Sonra** görünümünde eklenenler kalın yeşil çizgiyle gösterilir. Liste her iki yöndeki değişiklikleri de adlarıyla verir.
+
+```powershell
+$son = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+$ilk = $son - 60000
+.\sql-witness.exe pg-lineage --history demo.sqlite --compare-ms $ilk --at-ms $son
+```
+
+- İki zaman aynı geçmiş dosyasından, tek okuma işlemiyle alınır. İki sınır için de belirtilen anda veya öncesinde tam bir ölçüm saklanmış olmalıdır. Önceki zaman daha erken olmalıdır. İki sınır aynı ölçüme denk gelebilir.
+- `before` ve `after` gerçek ölçüm zamanlarını, `changes.added` ve `changes.removed` eklenen veya kaldırılan düğümleri ve doğrudan bağlantıları içerir. Her bağlantı `[girdi, sorgu]` sırasındadır. `retained_edges` iki ölçümde de görülen bağlantı sayısıdır. Bir adı değiştirmek eski düğümün kaldırılıp yenisinin eklenmesi olarak görünür.
+- Karşılaştırma yalnız iki uçtaki yapıyı inceler. Arada geçici olarak değişip geri dönen bağlantılar, aynı girdilerle farklı hesap yapan SQL metinleri ve dönem boyunca biriken hücre farkları kapsam dışıdır. Hücre sayıları her ölçümün kendi turuna aittir.
+- Tam grafiği karşılaştırmak için `--node`, `--direction` ve `--counts-only` seçeneklerini çıkar. İsimleri saklanmamış ölçümlerde harita üretilemez.
+
+## Grafana
+
+1. [Prometheus kurulumuyla](CANLI-IZLEME.md#prometheus) izleyicinin yerel `metrics` adresini topla. Yeniden başlatmada oturuma özel yolu güncelle. Grafana'ya Prometheus veri kaynağını ekle.
+2. [Pano JSON dosyasını](web/sql-witness-grafana.json) indir. Grafana'da **Dashboards → New → Import** üzerinden dosyayı yükle. [İçe aktarma kılavuzu](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/import-dashboards/).
+3. **Prometheus** listesinden veri kaynağını ve **Source** listesinden izleyici takma adını seç. Pano, kaynak başına sağlık, WAL mesafesi, olay ve hücre hızları, ölçüm süresi, alarmlar, webhook ve OTLP teslimini içeren 10 panel sunar. Kaynak adları ve Prometheus hedefleri dışında sorgu veya tablo adları metrik etiketi olarak kullanılmaz.
+
+| Ek metrik | Anlamı |
+| --- | --- |
+| `sql_witness_anomalies_total` | Oturumda en az bir yeni sıçrama görülen ölçüm sayısı. Aynı turdaki iki sıçrama bir kez sayılır. |
+| `sql_witness_anomaly_signals` | Son ölçümde eşik üstündeki metrik sayısı. Ertelenen okumada veya algılama kapalıyken yayımlanmaz. |
+| `sql_witness_otlp_pending` | Gönderim bekleyen iz sayısı |
+| `sql_witness_otlp_sent_total` | Geçmiş dosyasında teslim edildiği doğrulanan iz sayısı |
+| `sql_witness_otlp_dropped_total` | Kalıcı olarak reddedilen, gönderilemeyen veya kapasite nedeniyle atlanan iz sayısı |
+
+OTLP serileri yalnız aktarım açıkken görünür. Hız ve artış sorguları için en az iki Prometheus örneği gerekir. Aralıklı artışlar Prometheus tahminleridir. Kesin ölçüm ayrıntıları için yerel geçmişe bak.
+
 ## OpenTelemetry
 
 İzleri göndermek için alıcının tam adresini bir ortam değişkenine koy. İzleme komutuna `--otlp-env SW_TRACE` ekle. Yerel bir OTLP/HTTP alıcısı için PowerShell örneği aşağıdadır.
@@ -69,3 +106,5 @@ python -B scripts/postgres_test.py target/release/sql-witness --pg-bin /path/to/
 ```
 
 İkinci komut geçici PostgreSQL ve yerel bir HTTP alıcısı açar. Eski bir ikiliyle geçmişi başlatmak için `--upgrade-from` ekle. Python ortamında `opentelemetry-proto` bulunursa gönderilen gövde ayrıca Protobuf şemasına göre okunur.
+
+Karşılaştırma ve tarayıcı testi için `--observe-test --watch-ui` kullan. Bu testten sonra `python -B scripts/grafana_test.py` ile yakalanan metrikler yerel Prometheus üzerinden Grafana'ya aktarılır. Test, yerelde `nginx:1.28-alpine`, `prom/prometheus:v3.9.1` ve `grafana/grafana:12.3.2` Docker imajları gerektirir. İçe aktarılan 10 panelin 15 sorgusu test edilir. Ana sayfa örneği `--fleet-test` ve `--observe-test` kayıtlarından `node scripts/monitor-data.mjs` ile üretilir.

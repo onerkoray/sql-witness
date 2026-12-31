@@ -37,6 +37,8 @@
 <script src="impact.js" defer></script>
 <script src="graph.js" defer></script>
 <script src="monitor-data.js" defer></script>
+<script src="investigation-data.js" defer></script>
+<script src="investigation.js" defer></script>
 <script src="monitor.js" defer></script>
 <script src="app.js" defer></script>
 </head>
@@ -52,7 +54,7 @@
 </div></header>
 <main>
 <div class="intro"><div><h1 data-t="graphHero">How far does one change travel?</h1>
-<p data-t="graphLede">Explore a recorded PostgreSQL run across two million orders. Select a change, then follow the queries it affects.</p><a id="monitor-jump" href="#monitor">Explore the live dashboard ↓</a></div>
+<p data-t="graphLede">Explore a recorded PostgreSQL run across two million orders. Select a change, then follow the queries it affects.</p><a id="monitor-jump" href="#monitor">Explore the live dashboard ↓</a> <a id="investigate-jump" href="#investigate">0.18 preview ↓</a></div>
 <a class="download btn" href="downloads/SQL-Witness-0.17.0-Windows-x64.zip" download><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 1v12m-5-5 5 5 5-5M2 13v4h16v-4"/></svg><span data-t="download">Windows x64</span> <small>v0.17.0</small></a></div>
 <section id="impact-preview" aria-labelledby="impact-title">
 <div class="trace-head">
@@ -121,6 +123,22 @@
 <a id="monitor-soak" href="https://github.com/onerkoray/sql-witness/blob/v0.17.0/soak-validation.json">Endurance test ↗</a>
 </div>
 <div class="trace-bottom"><span id="monitor-history"></span><span id="monitor-outcome"></span></div>
+</section>
+<section id="investigate" aria-labelledby="case-title">
+<div class="trace-head"><h2 id="case-title">What triggered the alert?</h2><span id="case-version">0.18.0 · Preview</span></div>
+<div class="case-intro">
+<div><div id="case-signals"></div><p id="case-note"></p></div>
+<div><strong id="case-source"></strong><div id="case-rank"></div><p id="case-explain"></p></div>
+</div>
+<div class="case-date"><h3 id="case-compare"></h3><span id="case-date"></span></div>
+<div class="case-maps">
+<div><label><span id="case-first"></span><select id="case-a"></select></label><svg id="case-left" role="img" viewBox="0 0 360 156"></svg></div>
+<div><label><span id="case-next"></span><select id="case-b"></select></label><svg id="case-right" role="img" viewBox="0 0 360 156"></svg></div>
+</div>
+<div id="case-delta" role="status"></div>
+<div class="case-links"><div><strong>Grafana · Prometheus · OpenTelemetry</strong><p id="case-export"></p></div>
+<a download href="sql-witness-grafana.json" id="case-grafana">Grafana JSON ↓</a>
+<a id="case-guide" href="https://github.com/onerkoray/sql-witness/blob/feature/lineage-observability-018/GOZLEMLENEBILIRLIK.md">Setup ↗</a></div>
 </section>
 <section id="parallel-scan" aria-labelledby="parallel-title">
 <div class="scan-copy"><h2 id="parallel-title" data-t="parallelTitle">Parallel source screening</h2>

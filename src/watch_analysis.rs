@@ -133,6 +133,36 @@ pub(super) fn metrics(data: &[u8]) -> Result<Vec<u8>> {
             "/totals/alerts",
         ),
         (
+            "anomalies_total",
+            "counter",
+            "Polls with one or more newly detected spikes this session.",
+            "/totals/anomalies",
+        ),
+        (
+            "anomaly_signals",
+            "gauge",
+            "Signals at or above the adaptive threshold for this poll.",
+            "/latest/anomaly/hits",
+        ),
+        (
+            "otlp_pending",
+            "gauge",
+            "OTLP spans queued for delivery.",
+            "/latest/history/otlp/pending",
+        ),
+        (
+            "otlp_sent_total",
+            "counter",
+            "OTLP spans accepted in this history.",
+            "/latest/history/otlp/sent",
+        ),
+        (
+            "otlp_dropped_total",
+            "counter",
+            "OTLP spans dropped in this history.",
+            "/latest/history/otlp/dropped",
+        ),
+        (
             "active_rules",
             "gauge",
             "Rules currently matching including suppressed alerts.",

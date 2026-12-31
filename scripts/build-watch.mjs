@@ -35,6 +35,26 @@ sources.load_test=sample;
 const embed=JSON.stringify({kind:'fleet',sources}).replaceAll('<','\\u003c');
 const js=read('src/dashboard.js').split('async function refresh(){');
 assert.equal(js.length,2);
+let comparisonSetup='';
+if(process.argv.includes('--observe')){
+ const diff=JSON.parse(read('target/diff-recording.json'));
+ assert.equal(diff.before.time_ms,sources.anomaly_demo.latest.time_ms);
+ assert.deepEqual(diff.changes.added.edges,[['public.wal_sales','overview']]);
+ assert.deepEqual(diff.changes.removed.edges,[['totals','overview']]);
+ const captured=JSON.stringify(diff).replaceAll('<','\\u003c');
+ comparisonSetup=`
+ const compareDemo=node('button','İki ölçümü karşılaştır');
+ compareDemo.id='compare-demo';
+ $('recent').before(compareDemo);
+ compareDemo.onclick=()=>{
+  comparison=${captured};
+  selected=comparison.after;chosen=rendered=null;
+  impact(selected);
+  for(const row of $('alerts').children)row.setAttribute('aria-pressed','false');
+ };
+ $('source').addEventListener('change',()=>{compareDemo.hidden=$('source').value!=='anomaly_demo'});
+`;
+}
 const setup=`
 $('notify').hidden=true;
 $('pause').hidden=true;
@@ -43,6 +63,7 @@ updatePanel(${embed});
 const recorded=()=>status('Kaydedilmiş oturum');
 $('source').addEventListener('change',recorded);
 recorded();
+${comparisonSetup}
 document.querySelector('details').open=true;
 `;
 const html=read('src/dashboard.html')

@@ -23,6 +23,7 @@ pub(in super::super) struct Panel {
     cells: u64,
     transactions: u64,
     notifications: u64,
+    anomalies: u64,
     last: Option<Json>,
 }
 impl Panel {
@@ -130,6 +131,7 @@ impl Panel {
             cells: 0,
             transactions: 0,
             notifications: 0,
+            anomalies: 0,
             last: None,
         }
     }
@@ -141,6 +143,7 @@ impl Panel {
         self.cells = 0;
         self.transactions = 0;
         self.notifications = 0;
+        self.anomalies = 0;
         Ok(())
     }
     fn collect(&mut self, report: &Json) {
@@ -151,6 +154,12 @@ impl Panel {
             self.samples.push_back(json!({"time_ms":report["time_ms"],"events":report["events"],"cells":report["changed_cells"]}));
             if self.samples.len() > 60 {
                 self.samples.pop_front();
+            }
+            if report["anomaly"]["hits"]
+                .as_array()
+                .is_some_and(|hits| hits.iter().any(|h| h["new"] == true))
+            {
+                self.anomalies += 1;
             }
             if report["alert"] == true {
                 self.notifications += 1;
@@ -175,13 +184,16 @@ impl Panel {
         self.reporter()(
             json!({"kind":report["kind"],"interval_ms":self.interval,"latest":report,
             "last_change":self.last,"samples":self.samples,"alerts":self.alerts,
-            "totals":{"cells":self.cells,"events":self.events,"transactions":self.transactions,"alerts":self.notifications}}),
+            "totals":{"cells":self.cells,"events":self.events,"transactions":self.transactions,"alerts":self.notifications,"anomalies":self.anomalies}}),
         )
     }
 }
 fn serve_range(mut client: TcpStream, route: &str, histories: &Histories) -> Result<()> {
     let parts: Vec<_> = route.split('/').collect();
     let result = match &parts[..] {
+        ["compare", name, start, end] => histories
+            .get(*name)
+            .and_then(|p| super::lineage::compare(p, start.parse().ok()?, end.parse().ok()?).ok()),
         ["lineage", name, at] => histories
             .get(*name)
             .and_then(|p| super::lineage::snapshot(p, at.parse().ok()?).ok()),
@@ -249,7 +261,11 @@ fn serve(
             generated = super::analysis::metrics(&snapshot)?;
             ("text/plain; version=0.0.4; charset=utf-8", &generated)
         }
-        Some(route) if route.starts_with("range/") || route.starts_with("lineage/") => {
+        Some(route)
+            if route.starts_with("range/")
+                || route.starts_with("lineage/")
+                || route.starts_with("compare/") =>
+        {
             if let Err(e) = send.try_send((stream, route.to_owned())) {
                 let (mut stream, _) = match e {
                     std::sync::mpsc::TrySendError::Full(job)

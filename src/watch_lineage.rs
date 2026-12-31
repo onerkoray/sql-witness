@@ -10,6 +10,9 @@ pub(crate) struct Lineage {
     /// Son geçerli ölçüm için üst sınır (Unix ms, dahil)
     #[arg(long)]
     at_ms: i64,
+    /// Bu zamandaki önceki ölçümle doğrudan bağımlılıkları karşılaştır
+    #[arg(long, conflicts_with = "node")]
+    compare_ms: Option<i64>,
     /// Tablo veya sorgu adı
     #[arg(long)]
     node: Option<String>,
@@ -25,10 +28,17 @@ enum Direction {
 
 impl Lineage {
     pub(crate) fn run(&self, private: bool) -> Result<ExitCode> {
+        if let Some(start) = self.compare_ms {
+            ensure!(!private, "Gizli modda bağımlılıklar karşılaştırılamaz");
+            emit(&compare(&self.history, start, self.at_ms)?)?;
+            return Ok(ExitCode::SUCCESS);
+        }
         let mut data = snapshot(&self.history, self.at_ms)?;
         if private {
             ensure!(self.node.is_none(), "Gizli modda düğüm seçilemez");
             data["queries"] = Json::Null;
+            data["explanation"] = Json::Null;
+            super::anomaly::explain(&mut data);
             data["changed_tables"] = Json::Null;
         }
         if let Some(name) = &self.node {
@@ -40,8 +50,10 @@ impl Lineage {
 }
 
 pub(super) fn snapshot(path: &Path, at: i64) -> Result<Json> {
+    read(&super::analysis::reader(path)?, at)
+}
+fn read(db: &rusqlite::Connection, at: i64) -> Result<Json> {
     ensure!(at >= 0, "Zaman negatif olamaz");
-    let db = super::analysis::reader(path)?;
     let encoded:String=db.query_row(
         "SELECT report FROM measurements WHERE time_ms<=?1 AND coalesce(json_extract(report,'$.wal_deferred'),0)=0 ORDER BY time_ms DESC,seq DESC LIMIT 1",
         [at],|r|r.get(0)).optional()?.context("Bu zamanda veya öncesinde saklanmış tam bir ölçüm yok")?;
@@ -55,6 +67,8 @@ pub(super) fn snapshot(path: &Path, at: i64) -> Result<Json> {
         "executed",
         "reused",
         "events",
+        "transactions",
+        "removed_queries",
         "changed_cells",
         "changed_tables",
         "anomaly",
@@ -70,7 +84,51 @@ pub(super) fn snapshot(path: &Path, at: i64) -> Result<Json> {
         }
         out["queries"] = Json::Array(result);
     }
+    super::anomaly::explain(&mut out);
     Ok(out)
+}
+
+#[derive(Default)]
+struct Graph {
+    nodes: BTreeSet<String>,
+    edges: BTreeSet<(String, String)>,
+}
+fn graph(data: &Json) -> Result<Graph> {
+    let mut g = Graph::default();
+    for q in data["queries"]
+        .as_array()
+        .context("Karşılaştırma için iki ölçümde de sorgu adları gerekli")?
+    {
+        let name = q["name"].as_str().context("Sorgu adı eksik")?;
+        g.nodes.insert(name.into());
+        for input in q["inputs"].as_array().context("Girdi listesi eksik")? {
+            let source = input.as_str().context("Girdi adı eksik")?;
+            g.nodes.insert(source.into());
+            g.edges.insert((source.into(), name.into()));
+        }
+    }
+    Ok(g)
+}
+fn diff(before: &Json, after: &Json) -> Result<Json> {
+    let a = graph(before)?;
+    let b = graph(after)?;
+    let changes = |x: &Graph, y: &Graph| {
+        json!({
+        "nodes":x.nodes.difference(&y.nodes).collect::<Vec<_>>(),
+        "edges":x.edges.difference(&y.edges).collect::<Vec<_>>()})
+    };
+    Ok(json!({"added":changes(&b,&a),"removed":changes(&a,&b),
+        "retained_edges":a.edges.intersection(&b.edges).count()}))
+}
+pub(super) fn compare(path: &Path, start: i64, end: i64) -> Result<Json> {
+    ensure!(start < end, "İlk tarih ikinci tarihten önce olmalı");
+    let mut db = super::analysis::reader(path)?;
+    let tx = db.transaction()?;
+    let before = read(&tx, start)?;
+    let after = read(&tx, end)?;
+    tx.commit()?;
+    let delta = diff(&before, &after)?;
+    Ok(json!({"before":before,"after":after,"changes":delta}))
 }
 
 fn focus(data: &mut Json, name: &str, direction: Direction) -> Result<()> {
@@ -124,6 +182,17 @@ fn focus(data: &mut Json, name: &str, direction: Direction) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rewiring_is_distinct_from_cell_changes() -> Result<()> {
+        let a = json!({"queries":[{"name":"a","inputs":["t"]},{"name":"b","inputs":["a"]}]});
+        let b = json!({"queries":[{"name":"a","inputs":["t"]},{"name":"b","inputs":["t"]},{"name":"c","inputs":["b"]}]});
+        let d = diff(&a, &b)?;
+        assert_eq!(d["removed"]["edges"], json!([["a", "b"]]));
+        assert_eq!(d["added"]["nodes"], json!(["c"]));
+        assert_eq!(d["retained_edges"], 1);
+        assert!(diff(&a, &Json::Null).is_err());
+        Ok(())
+    }
     #[test]
     fn siblings_are_not_descendants() -> Result<()> {
         let mut d = json!({"queries":[{"name":"a","inputs":["t"]},{"name":"b","inputs":["t"]},{"name":"c","inputs":["a","b"]}]});

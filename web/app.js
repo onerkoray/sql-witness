@@ -305,6 +305,7 @@ $('#sale-reset').onclick=()=>{
 };
 function translate(){
  monitorDemo.render(locale);
+ investigationDemo.render(locale);
  impactDemo.render(locale);
  lineageDemo.render(locale);
  drawScreen();

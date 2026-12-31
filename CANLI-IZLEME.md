@@ -111,6 +111,8 @@ Kaynak başına en çok 32 kural tanımlanabilir. Pencere, ardışık ölçüm v
 
 ## Prometheus
 
+0.18.0 önizlemesinde bu uçtan veri toplayan Prometheus kaynağını [Grafana panosuna bağla](GOZLEMLENEBILIRLIK.md#grafana).
+
 `--dashboard 0` ile açılan canlı panelde **Prometheus metrikleri** bağlantısı bulunur. Panelin yerel adresinin sonuna `metrics` eklenir. Düzenli toplama için sabit bir port seç. Aşağıdaki örnekte aynı makinedeki Prometheus için portu ve rastgele yolu kendi oturumuna göre değiştir.
 
 ```yaml

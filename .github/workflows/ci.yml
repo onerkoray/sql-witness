@@ -57,6 +57,7 @@ jobs:
           npm ci --ignore-scripts
           python3 -B scripts/graph_samples.py target/release/sql-witness
           node scripts/graph-test.mjs
+          node scripts/investigation-test.mjs
       - name: Test PostgreSQL snapshots, TLS and disconnects
         if: runner.os == 'Linux'
         shell: bash
@@ -70,7 +71,7 @@ jobs:
           done
           python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --watch-ui
           python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --fleet-test
-          python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --observe-test
+          python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --observe-test --watch-ui
           python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --soak-seconds 30
           node scripts/build-watch.mjs target/watch-preview.html --fleet --observe
           node scripts/fleet-test.mjs --offline target/watch-preview.html

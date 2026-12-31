@@ -69,3 +69,13 @@ summary span{margin-left:auto;font-size:12px;color:var(--muted)}.affected span,.
 #focus{margin-bottom:0;overflow-wrap:anywhere}
 #lookup-status{font-size:13px;color:var(--muted)}
 #map-title:focus{outline:none}
+
+#why,#diff{padding:12px 14px;background:var(--bg);border-radius:8px;margin-bottom:12px;overflow-wrap:anywhere}
+#why p{margin:4px 0}
+#why button{margin:6px 6px 0 0;overflow-wrap:anywhere;max-width:100%}
+#map .inserted path,#map .inserted rect{stroke:var(--green);stroke-width:3}
+#map .deleted path,#map .deleted rect{stroke:var(--amber);stroke-width:3;stroke-dasharray:6 4}
+#map .inserted polygon{fill:var(--green)}
+#map .deleted polygon{fill:var(--amber)}
+#edge-changes{display:flex;gap:8px 18px;flex-wrap:wrap;font:13px/1.7 Consolas,monospace}
+.inserted{color:var(--green)}.deleted{color:var(--amber)}

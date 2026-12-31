@@ -59,6 +59,13 @@ try{
     assert.match(await page.textContent('#traces'),/OTLP/);
     await page.locator('#map [aria-label^="totals"]').click();
     await page.locator('#dependencies').screenshot({path:'target/anomaly-'+width+'.png'});
+    await page.click('#compare-demo');
+    assert.equal(await page.locator('#map .inserted path').count(),1);
+    await page.click('#earlier');
+    assert.equal(await page.locator('#map .deleted path').count(),1);
+    assert.match(await page.innerText('#why'),/totals/);
+    await page.click('#recent');
+    assert(await page.locator('#diff').isHidden());
    }
    await page.selectOption('#source','load_test');
    assert.equal(await page.textContent('#events'),'6.406');
