@@ -304,6 +304,7 @@ $('#sale-reset').onclick=()=>{
  drawCauses();
 };
 function translate(){
+ monitorDemo.render(locale);
  impactDemo.render(locale);
  lineageDemo.render(locale);
  drawScreen();
