@@ -3,7 +3,7 @@
   "offline": true,
   "title": "SQL Witness · Compare the rows behind a total",
   "description": "Trace changes across SQLite and PostgreSQL queries. Follow committed writes through PostgreSQL WAL and screen millions of candidate records.",
-  "note": "The example runs on your device.",
+  "note": "The example runs on your device. · <a href=\"https://doi.org/10.5281/zenodo.25832222\" rel=\"noreferrer\">Cite v0.17.0 (DOI)</a>",
   "csp": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'",
   "brand_href": "index.html",
   "repo": "onerkoray/sql-witness",

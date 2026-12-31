@@ -2,6 +2,8 @@
 
 [**Kararlı 0.17.0 sürümünü indir**](https://github.com/onerkoray/sql-witness/releases/tag/v0.17.0) · [Sürüm notları](SURUM-0.17.0.md) · [Canlı panel örneği](https://sqlwitness.korayoner.dev/#monitor) · [Çevrimdışı panel](SQL-Witness-Watch.html)
 
+[Cite v0.17.0](CITATION.cff) · [DOI 10.5281/zenodo.25832222](https://doi.org/10.5281/zenodo.25832222)
+
 Bu dal [0.18.0 geliştirme önizlemesini](GOZLEMLENEBILIRLIK.md) içerir. İzleyici olağan dışı artışları kendi geçmişinden öğrenir. `pg-lineage` ile belirli bir andaki bağımlılıkları sorgulayabilir, panelde bir tablodan beslenen sonuçları seçebilir ve izleri OpenTelemetry alıcısına gönderebilirsin.
 
 [Anomaliyi ve değişen sorgu yolunu incele](https://sqlwitness.korayoner.dev/#investigate) · [Grafana panosu](web/sql-witness-grafana.json) · [İki zamanı karşılaştır](GOZLEMLENEBILIRLIK.md#karşılaştırma)
