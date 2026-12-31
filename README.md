@@ -2,6 +2,8 @@
 
 [**Kararlı sürümü indir**](https://github.com/onerkoray/sql-witness/releases/tag/v0.17.0) · [Sürüm notları](SURUM-0.17.0.md) · [Canlı panel örneği](https://sqlwitness.korayoner.dev/#monitor) · [Çevrimdışı panel](SQL-Witness-Watch.html)
 
+[Cite v0.17.0](CITATION.cff) · [DOI 10.5281/zenodo.25832222](https://doi.org/10.5281/zenodo.25832222)
+
 PostgreSQL yazmalarının hangi sorguları ve sonuç hücrelerini etkilediğini izle. `pg-track --watch` tek veritabanını, `pg-monitor` 16 kaynağa kadar ayrı WAL bağlantılarını yönetir. `pg-history` ile kalıcı ölçümleri bir zaman aralığında karşılaştır. [Kurulum ve izleme kılavuzu](CANLI-IZLEME.md) alarm kurallarını, webhook teslimini ve Prometheus ayarlarını içerir.
 
 [Artımlı izleme](IZLEME.md) ile değişen tablolara bağlı sorguları yeniden hesapla. PostgreSQL için [WAL](IZLEME.md#wal) veya tetikleyici günlüğü kullanabilirsin. [Sekiz yazıcılı deney](wal-validation.json) ve [milyonluk taramalar](web/impact-validation.json) yerel sentetik verilerle doğrulanır. [Son yayımlanmış sürüm](https://github.com/onerkoray/sql-witness/releases/latest).
