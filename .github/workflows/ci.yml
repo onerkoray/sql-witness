@@ -65,4 +65,7 @@ jobs:
             docker pull "postgres:${major}-bookworm"
             python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker "$major"
             python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker "$major" --wal-load
+            python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker "$major" --watch-test
           done
+          python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --watch-ui
+          node scripts/build-watch.mjs

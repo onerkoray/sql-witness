@@ -1,7 +1,6 @@
 //! pgoutput v1. Peek first, acknowledge only after atomic local persistence.
 use super::{
-    Context, Cursor, Deserialize, Options, Result, Serialize, Set, State, Transaction, ensure,
-    hash, pg,
+    Context, Cursor, Deserialize, Options, Result, Serialize, Set, State, Transaction, ensure, hash,
 };
 use postgres::{Client, fallible_iterator::FallibleIterator};
 use std::time::{Duration, Instant};
@@ -14,13 +13,13 @@ pub(super) struct Offset {
     seen: Set<u64>,
 }
 pub(super) struct Batch {
+    pub lag_bytes: u64,
     pub head: Cursor,
     pub events: i64,
     pub changed: Set<u32>,
     pub ack: Option<Ack>,
 }
 pub(super) struct Ack {
-    db: Client,
     slot: String,
     target: String,
     confirmed: u64,
@@ -39,12 +38,12 @@ fn confirmed(db: &mut Client, slot: &str) -> Result<u64> {
     parse_lsn(row.try_get(0)?)
 }
 impl Ack {
-    pub fn advance(mut self) -> Result<()> {
+    pub fn advance(self, db: &mut Client) -> Result<()> {
         ensure!(
-            confirmed(&mut self.db, &self.slot)? == self.confirmed,
+            confirmed(db, &self.slot)? == self.confirmed,
             "WAL konumu dışarıdan değiştirildi"
         );
-        let row=self.db.query_one("SELECT end_lsn::text FROM pg_replication_slot_advance($1::text::name,$2::text::pg_lsn)",&[&self.slot,&self.target])?;
+        let row=db.query_one("SELECT end_lsn::text FROM pg_replication_slot_advance($1::text::name,$2::text::pg_lsn)",&[&self.slot,&self.target])?;
         ensure!(
             parse_lsn(row.try_get(0)?)? == parse_lsn(&self.target)?,
             "WAL onayı hedefe ulaşmadı"
@@ -208,6 +207,7 @@ pub(super) fn read(
     o: &Options,
     slot: &str,
     prev: &State,
+    db: &mut Client,
 ) -> Result<Batch> {
     let name = o.publication.as_deref().context("Yayın gerekli")?;
     let role = o.wal_user.as_deref().context("WAL rolü gerekli")?;
@@ -220,19 +220,25 @@ pub(super) fn read(
             "Geçersiz yayın veya yuva adı"
         );
     }
-    let mut db = pg::decoder(&o.server, role)?;
+
     db.batch_execute(&format!(
         "SET search_path=pg_catalog; SET TIME ZONE 'UTC'; SET statement_timeout={}",
         o.server.timeout_ms
     ))?;
-    let base = confirmed(&mut db, slot)?;
+    let base = confirmed(db, slot)?;
     let snapshot = Snapshot::parse(
         tx.query_one("SELECT pg_current_snapshot()::text", &[])?
             .try_get(0)?,
     )?;
-    let fence: String = tx
-        .query_one("SELECT pg_current_wal_insert_lsn()::text", &[])?
-        .try_get(0)?;
+    // Insert LSN can remain ahead of flush indefinitely on a quiet system
+    // (non-commit records). For a continuous reader, inspect the durable
+    // prefix now and revisit newly flushed commits on the next poll.
+    let horizon = if o.live.watch {
+        "SELECT pg_current_wal_flush_lsn()::text"
+    } else {
+        "SELECT pg_current_wal_insert_lsn()::text"
+    };
+    let fence: String = tx.query_one(horizon, &[])?.try_get(0)?;
     let server = |r: postgres::Row| -> Result<(u32, String, String)> {
         Ok((r.try_get(0)?, r.try_get(1)?, r.try_get(2)?))
     };
@@ -275,12 +281,13 @@ pub(super) fn read(
         "WAL konumu uyuşmuyor. Yeni durum dosyası gerekli"
     );
     let timer = Instant::now();
-    while !db
-        .query_one(
-            "SELECT pg_current_wal_flush_lsn()>=$1::text::pg_lsn",
-            &[&fence],
-        )?
-        .try_get::<_, bool>(0)?
+    while !o.live.watch
+        && !db
+            .query_one(
+                "SELECT pg_current_wal_flush_lsn()>=$1::text::pg_lsn",
+                &[&fence],
+            )?
+            .try_get::<_, bool>(0)?
     {
         ensure!(
             timer.elapsed() < Duration::from_millis(s.timeout_ms.into()),
@@ -297,12 +304,11 @@ pub(super) fn read(
         }
     }
     ensure!(
-        scan.pending.is_none() && confirmed(&mut db, slot)? == base,
+        scan.pending.is_none() && confirmed(db, slot)? == base,
         "Eksik WAL veya eşzamanlı tüketici"
     );
     let lsn = format!("{:X}/{:X}", scan.safe >> 32, scan.safe as u32);
     let ack = (o.ack_wal && scan.safe > base).then(|| Ack {
-        db,
         slot: slot.to_owned(),
         target: lsn.clone(),
         confirmed: base,
@@ -313,6 +319,7 @@ pub(super) fn read(
         seen: scan.seen,
     };
     Ok(Batch {
+        lag_bytes: parse_lsn(&fence)?.saturating_sub(base),
         head: Cursor {
             identity,
             position: 0,

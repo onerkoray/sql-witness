@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canlı veri kökeni · SQL Witness</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><header><nav><strong><svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30"><rect width="32" height="32" rx="8" fill="#161923"/><g fill="none" stroke-width="2.6" stroke-linecap="round"><path d="M6 8h7M6 16h6M6 24h7M22 24h4" stroke="white"/><path d="M10 8h15M9 24h12" stroke="#8398ff"/><path d="M12 8c6 0 4 8 10 8h4" stroke="#e69e39"/></g></svg>SQL Witness</strong>
+<span id="connection" role="status">Bağlanıyor</span><button id="notify">Bildirimleri aç</button><button id="theme" aria-label="Temayı değiştir">◐</button></nav></header>
+<main><div class="heading"><div><small>POSTGRESQL / WAL</small><h1>Canlı veri kökeni</h1></div>
+<div class="controls"><span id="updated"></span><button id="pause">Görünümü duraklat</button></div></div>
+<section class="stats" aria-label="Oturum toplamları">
+<article>WAL olayı<b id="events">—</b><small>Oturum boyunca</small></article>
+<article>Tamamlanan işlem<b id="transactions">—</b><small>Oturum boyunca</small></article>
+<article>Etki bildirimi<b id="count">—</b><small>Oturum boyunca</small></article>
+<article>Ölçüm süresi<b id="duration">—</b><small>Son kontrol</small></article></section>
+<section class="box chart"><div class="top"><h2>Yazma ve sonuç değişimi</h2><small>Son 60 ölçüm</small></div>
+<div class="legend"><span>WAL olayı</span><span>Değişen hücre</span></div>
+<svg id="plot" role="img" aria-label="Ölçüm başına WAL olayı ve değişen hücre sayısı"></svg>
+<div class="axis"><span id="start"></span><span id="end"></span></div>
+<footer><span>Son güvenli LSN <code id="lsn">—</code></span><span>Okuma öncesi WAL mesafesi <code id="lag">—</code></span></footer></section>
+<div class="columns">
+<section class="box"><div class="top"><h2 id="query-title">Sorgu etkisi</h2><button id="recent" hidden>Son harekete dön</button><small id="at"></small></div>
+<p id="summary">Ölçüm bekleniyor.</p><div id="queries"></div></section>
+<section class="box"><div class="top"><h2>Etki bildirimleri</h2><small>Son 25</small></div>
+<div id="alerts" aria-live="polite"></div></section></div>
+<p id="note">Yalnızca bu bilgisayarda · Görünümü duraklatmak WAL takibini durdurmaz.</p>
+</main></body></html>

@@ -116,6 +116,8 @@ target/release/sql-witness pg-track --host localhost --database demo --user witn
 
 ### WAL
 
+[0.17.0 geliştirme dalındaki canlı takip kılavuzu](CANLI-IZLEME.md) sürekli WAL okumasını, yerel paneli ve bildirim teslimini açıklar.
+
 Bu yol tablolara tetikleyici eklemeden PostgreSQL'in mantıksal değişiklik akışını belirli aralıklarla okur. Her `pg-track` çağrısı bir ölçümdür. Sonuç, seçilen sorguların iki ölçüm arasındaki net farkıdır. Arada değişip eski haline dönen bir hücre için olay sayısı artabilir ve hücre farkı sıfır kalabilir.
 
 1. Deneme sunucusunda `wal_level=logical` ve kullanılabilir bir çoğaltma yuvası gerekir. Sunucu ayarlarını ve disk bütçesini veritabanı yöneticisi belirlemelidir. [PostgreSQL yuva yönetimi](https://www.postgresql.org/docs/16/functions-admin.html#FUNCTIONS-REPLICATION) ve [saklama davranışı](https://www.postgresql.org/docs/current/logicaldecoding-explanation.html) hakkında bilgi al.

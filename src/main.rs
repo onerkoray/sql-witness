@@ -77,7 +77,7 @@ struct Args {
 enum Command {
     /// Bağlı SQLite sorgularında artımlı izleme veya tek kayıt etki analizi
     Track(audit::track::Options),
-    /// PostgreSQL değişiklik günlüğü üzerinden bağlı sorguları artımlı izle
+    /// PostgreSQL günlüğü veya WAL ile sorguları izle, sürekli takip için --watch kullan
     PgTrack(audit::track::journal::Options),
     /// PostgreSQL üzerinde iki sorguyu tek salt okunur anlık görüntüde çalıştır
     Postgres(pg::Options),

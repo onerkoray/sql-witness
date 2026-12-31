@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaydedilmiş ölçüm · SQL Witness</title><link rel="icon" href="data:,"><style>*{box-sizing:border-box}
+:root{color-scheme:light;--bg:#f7f8fa;--panel:white;--text:#151922;--muted:#566279;--line:#dce1ea;--blue:#3554d7;--amber:#bc5d07;--green:#117554;--soft:#e9efff}
+:root.dark{color-scheme:dark;--bg:#101218;--panel:#191d26;--text:#eff3ff;--muted:#a4b1cc;--line:#333b4d;--blue:#94aaff;--amber:#ffad59;--green:#68deaf;--soft:#252f50}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+main,nav{max-width:1140px;margin:auto;padding:0 26px}
+nav,nav strong,.top,.controls,.heading,.legend,footer,summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav{padding-block:16px}nav strong{font-size:17px;letter-spacing:-.6px;margin-right:auto}
+button{font:inherit;background:var(--panel);color:inherit;cursor:pointer;border:1px solid var(--line);padding:7px 12px;border-radius:7px;font-size:13px}
+button:hover,button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+button:disabled{color:var(--muted);cursor:auto}
+#connection{color:var(--amber);font-weight:600;font-size:13px}#connection.live{color:var(--green)}#connection:before{content:"";display:inline-block;width:8px;height:8px;background:currentColor;border-radius:50%;margin-right:7px}
+.top,.heading,footer{justify-content:space-between}
+.heading{margin:32px 0 21px}.heading small{color:var(--blue);letter-spacing:1.2px;font-weight:650}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,34px);letter-spacing:-1.4px}h2{font-size:17px;letter-spacing:-.5px}
+small,code,time,.axis{font:12px/1.6 "JetBrains Mono",Consolas,monospace}
+small,p,#updated,.axis,time,footer{color:var(--muted)}#updated,footer{font-size:12px}
+.box,.stats{background:var(--panel);border:1px solid var(--line);border-radius:13px;min-width:0}
+.stats,.columns{display:grid;gap:16px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+article{padding:18px 22px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}article+article{border-left:1px solid var(--line)}
+b{display:block;font-size:clamp(21px,3.4vw,31px);color:var(--text);letter-spacing:-1px;margin:3px 0}#events{color:var(--blue)}#count{color:var(--amber)}
+.box{padding:20px 22px}.chart{margin:16px 0}.legend{font-size:12px;margin-top:12px;gap:22px}
+.legend span:before{content:"";display:inline-block;width:14px;height:3px;background:var(--blue);margin:0 6px 3px 0}.legend span+span:before{background:var(--amber)}
+#plot{display:block;width:100%;height:188px;margin-top:6px}
+#plot text{fill:var(--muted);font:11px monospace}
+.axis{display:flex;justify-content:space-between;margin-left:46px}
+footer{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}code{color:var(--text);overflow-wrap:anywhere}
+.columns{grid-template-columns:1.33fr 1fr}p{margin:12px 0;font-size:13px}
+#alerts,#queries{max-height:365px;overflow:auto}
+summary{cursor:pointer;gap:7px;list-style:none}summary:before{content:"›";color:var(--muted);font-size:18px}details[open] summary:before{transform:rotate(90deg)}
+details,.alert{border-top:1px solid var(--line);padding:12px 0}details p,.alert p{margin:5px 0 0;overflow-wrap:anywhere}
+summary span{margin-left:auto;font-size:12px;color:var(--muted)}.affected span,.alert strong{color:var(--amber)}
+.alert time{float:right;margin-left:8px}button.alert{width:100%;display:block;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 6px}button.alert:hover,button.alert[aria-pressed=true]{background:var(--soft)}.alert{font-size:13px}.alert .source{display:block;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}.top{margin-bottom:10px}
+#note{text-align:center;font-size:12px;margin:20px 0 30px}
+@media(max-width:720px){main,nav{padding-inline:14px}.columns{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}article:nth-child(odd){border-left:0}article:nth-child(n+3){border-top:1px solid var(--line)}.box,article{padding:15px}nav{gap:9px}nav strong{font-size:15px}#connection{order:1;width:100%}.heading{margin:19px 0}.controls{gap:9px}button{padding:6px 8px;font-size:12px}#plot{height:168px}small{font-size:11px}}
+</style></head>
+<body><header><nav><strong><svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30"><rect width="32" height="32" rx="8" fill="#161923"/><g fill="none" stroke-width="2.6" stroke-linecap="round"><path d="M6 8h7M6 16h6M6 24h7M22 24h4" stroke="white"/><path d="M10 8h15M9 24h12" stroke="#8398ff"/><path d="M12 8c6 0 4 8 10 8h4" stroke="#e69e39"/></g></svg>SQL Witness</strong>
+<span id="connection" role="status">Bağlanıyor</span><button id="notify">Bildirimleri aç</button><button id="theme" aria-label="Temayı değiştir">◐</button></nav></header>
+<main><div class="heading"><div><small>POSTGRESQL / WAL</small><h1>Veri kökeni örneği</h1></div>
+<div class="controls"><span id="updated"></span><button id="pause">Görünümü duraklat</button></div></div>
+<section class="stats" aria-label="Oturum toplamları">
+<article>WAL olayı<b id="events">—</b><small>Oturum boyunca</small></article>
+<article>Tamamlanan işlem<b id="transactions">—</b><small>Oturum boyunca</small></article>
+<article>Etki bildirimi<b id="count">—</b><small>Oturum boyunca</small></article>
+<article>Ölçüm süresi<b id="duration">—</b><small>Son kontrol</small></article></section>
+<section class="box chart"><div class="top"><h2>Yazma ve sonuç değişimi</h2><small>Son 60 ölçüm</small></div>
+<div class="legend"><span>WAL olayı</span><span>Değişen hücre</span></div>
+<svg id="plot" role="img" aria-label="Ölçüm başına WAL olayı ve değişen hücre sayısı"></svg>
+<div class="axis"><span id="start"></span><span id="end"></span></div>
+<footer><span>Son güvenli LSN <code id="lsn">—</code></span><span>Okuma öncesi WAL mesafesi <code id="lag">—</code></span></footer></section>
+<div class="columns">
+<section class="box"><div class="top"><h2 id="query-title">Sorgu etkisi</h2><button id="recent" hidden>Son harekete dön</button><small id="at"></small></div>
+<p id="summary">Ölçüm bekleniyor.</p><div id="queries"></div></section>
+<section class="box"><div class="top"><h2>Etki bildirimleri</h2><small>Son 25</small></div>
+<div id="alerts" aria-live="polite"></div></section></div>
+<p id="note">Yalnızca bu bilgisayarda · Görünümü duraklatmak WAL takibini durdurmaz.</p>
+</main><script>"use strict";
+const $=id=>document.getElementById(id);
+const put=(id,s)=>{$(id).textContent=s};
+const node=(tag,s)=>{const e=document.createElement(tag);e.textContent=s;return e};
+const number=n=>n.toLocaleString('tr-TR');
+const clock=ms=>new Date(ms).toLocaleTimeString('tr-TR');
+let last, paused=false, notifications=false, seen, rendered, selected;
+const status=(s,live=false)=>{put('connection',s);$('connection').classList.toggle('live',live)};
+const names={baseline:'Başlangıç',affected:'Etkilendi',reused:'Korundu',unchanged:'Sonuç aynı',redefined:'Yeniden tanımlandı'};
+function plot(samples){
+ if(!samples.length)return;
+ const area=$('plot'), w=area.clientWidth, h=area.clientHeight;
+ const lane=(h-12)/2;
+ const x=i=>45+i*(w-52)/Math.max(1,samples.length-1);
+ area.replaceChildren();
+ function draw(tag,attrs,text){
+  const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);
+  if(text)e.textContent=text;
+  area.append(e);
+  return e;
+ }
+ for(const [key,color,offset] of [['events','var(--blue)',0],['cells','var(--amber)',lane+12]]){
+  const top=Math.max(1,...samples.map(s=>s[key]));
+  const y=n=>offset+lane-8-(lane-20)*n/top;
+  for(const n of [0,top]){
+   draw('line',{x1:45,x2:w-4,y1:y(n),y2:y(n),stroke:'var(--line)','stroke-dasharray':'4 4'});
+   draw('text',{x:0,y:y(n)+4},Intl.NumberFormat('tr',{notation:'compact'}).format(n));
+  }
+  const points=samples.map((s,i)=>x(i)+','+y(s[key])).join(' ');
+  draw('polygon',{points:x(0)+','+y(0)+' '+points+' '+x(samples.length-1)+','+y(0),fill:color,opacity:.09});
+  draw('polyline',{points,fill:'none',stroke:color,'stroke-width':2.3,'stroke-linejoin':'round'});
+  samples.forEach((s,i)=>{
+   if(i!==samples.length-1 && !s[key])return;
+   const dot=draw('circle',{cx:x(i),cy:y(s[key]),r:3.5,fill:color});
+   const title=document.createElementNS('http://www.w3.org/2000/svg','title');
+   title.textContent=clock(s.time_ms)+' · '+number(s.events)+' olay · '+number(s.cells)+' hücre';
+   dot.append(title);
+  });
+ }
+ put('start',clock(samples[0].time_ms));put('end',clock(samples.at(-1).time_ms));
+}
+function impact(r){
+ $('recent').hidden=!selected;
+ if(!r||rendered===r.generation)return;
+ rendered=r.generation;
+ put('at',clock(r.time_ms));
+ put('summary',(r.kind==='baseline'?'Başlangıç ölçümü':selected?'Seçili bildirim':'Son hareket')+' · '+r.executed+' sorgu çalıştı · '+r.reused+' sonuç korundu');
+ const queries=$('queries');
+ const open=new Set([...queries.querySelectorAll('details[open] code')].map(e=>e.textContent));
+ queries.replaceChildren();
+ if(!r.queries){queries.append(node('p','Ayrıntılar gizli.'));return;}
+ for(const q of r.queries){
+  const details=document.createElement('details'), summary=document.createElement('summary');
+  const delta=q.delta;
+  details.open=open.has(q.name);
+  details.className=q.status;
+  summary.append(node('code',q.name),node('span',names[q.status]+' · '+delta.changed_cells+' hücre'));
+  details.append(summary,node('p','Girdiler · '+q.inputs.join(', ')),
+      node('p','Kaynaklar · '+q.sources.join(', ')),
+      node('p',delta.added+' eklenen · '+delta.modified+' güncellenen · '+delta.removed+' silinen satır'));
+  if(delta.changed_cells)details.append(node('p','Sütunlar · '+Object.entries(delta.columns).map(([k,v])=>k+' ('+v+')').join(', ')));
+  queries.append(details);
+ }
+}
+function render(d){
+ const r=d.latest;
+ if(!r||r.kind==='retry')return;
+ put('events',number(d.totals.events));put('count',number(d.totals.alerts));put('transactions',number(d.totals.transactions));
+ put('duration',number(r.poll_ms)+' ms');put('updated',clock(r.time_ms));
+ put('lag',number(r.wal_distance_bytes)+' B');put('lsn',r.cursor);
+ plot(d.samples);impact(selected||d.last_change);
+ const list=$('alerts');
+ if(list.dataset.count===String(d.totals.alerts))return;
+ list.dataset.count=d.totals.alerts;list.replaceChildren();
+ if(!d.alerts.length)list.append(node('p','Henüz bildirim yok.'));
+ for(const a of d.alerts){
+  const item=document.createElement('button');item.className='alert';
+  const source=node('span',a.affected+' sorgu'+(a.changed_tables?.length?' · '+a.changed_tables.join(', '):''));
+  source.className='source';
+  item.setAttribute('aria-pressed',String(selected?.generation===a.generation));
+  item.append(node('time',clock(a.time_ms)),node('strong',number(a.changed_cells)+' hücre değişti'),source);
+  item.onclick=()=>{
+   selected=a;rendered=null;impact(a);
+   for(const row of list.children)row.setAttribute('aria-pressed',String(row===item));
+   $('query-title').scrollIntoView({block:'nearest'});
+  };
+  list.append(item);
+ }
+}
+$('recent').onclick=()=>{
+ selected=null;rendered=null;impact(last.last_change);
+ for(const row of $('alerts').children)row.setAttribute('aria-pressed','false');
+};
+function notify(d){
+ if(seen!==undefined && notifications){
+  const alerts=d.alerts.filter(a=>a.generation>seen);
+  if(alerts.length){
+   try{new Notification('SQL Witness · '+alerts.length+' yeni etki',{body:alerts[0].changed_cells+' hücre değişti · '+alerts[0].affected+' sorgu',tag:'sql-witness-'+location.port})}
+   catch{notifications=false;put('notify','Bildirim kullanılamıyor')}
+  }
+ }
+ seen=d.alerts[0]?.generation??0;
+}
+$('pause').onclick=()=>{
+ paused=!paused;$('pause').setAttribute('aria-pressed',String(paused));
+ put('pause',paused?'Görünümü sürdür':'Görünümü duraklat');
+ if(!paused&&last)render(last);
+};
+$('notify').onclick=async()=>{
+ try{
+  if(!notifications&&await Notification.requestPermission()!=='granted')throw Error();
+  notifications=!notifications;$('notify').setAttribute('aria-pressed',String(notifications));
+  put('notify',notifications?'Bildirimleri kapat':'Bildirimleri aç');
+ }catch{put('notify','Bildirim izni yok');$('notify').disabled=true}
+};
+document.documentElement.classList.toggle('dark',matchMedia('(prefers-color-scheme: dark)').matches);
+$('theme').onclick=()=>document.documentElement.classList.toggle('dark');
+window.addEventListener('resize',()=>{if(last&&!paused)plot(last.samples)});
+
+$('notify').hidden=true;
+$('pause').hidden=true;
+put('note','Yerel PostgreSQL deneyi · Bir bildirim seçerek o ölçümün sorgularını ve sütunlarını incele.');
+status('Kaydedilmiş oturum');
+last={"alerts":[{"affected":2,"alert":true,"changed_cells":17,"changed_tables":["public.wal_sales"],"cursor":"0/18F72A8","events":1024,"executed":2,"generation":6,"kind":"impact","lineage_changed":true,"mode":"postgres_wal","poll":9,"poll_ms":41,"queries":[{"delta":{"added":0,"changed_cells":16,"columns":{"total":16},"modified":16,"removed":0},"inputs":["public.wal_sales"],"name":"totals","sources":["public.wal_sales"],"status":"affected"},{"delta":{"added":0,"changed_cells":1,"columns":{"value":1},"modified":1,"removed":0},"inputs":["totals"],"name":"overview","sources":["public.wal_sales"],"status":"affected"},{"delta":{"added":0,"changed_cells":0,"columns":{},"modified":0,"removed":0},"inputs":["public.wal_tags"],"name":"tags","sources":["public.wal_tags"],"status":"reused"}],"removed":[],"removed_queries":0,"reused":1,"schema_version":1,"time_ms":1798673387462,"transactions":8,"wal_distance_bytes":116744},{"affected":2,"alert":true,"changed_cells":17,"changed_tables":["public.wal_sales"],"cursor":"0/18DAAA0","events":5376,"executed":2,"generation":5,"kind":"impact","lineage_changed":true,"mode":"postgres_wal","poll":8,"poll_ms":49,"queries":[{"delta":{"added":0,"changed_cells":16,"columns":{"total":16},"modified":16,"removed":0},"inputs":["public.wal_sales"],"name":"totals","sources":["public.wal_sales"],"status":"affected"},{"delta":{"added":0,"changed_cells":1,"columns":{"value":1},"modified":1,"removed":0},"inputs":["totals"],"name":"overview","sources":["public.wal_sales"],"status":"affected"},{"delta":{"added":0,"changed_cells":0,"columns":{},"modified":0,"removed":0},"inputs":["public.wal_tags"],"name":"tags","sources":["public.wal_tags"],"status":"reused"}],"removed":[],"removed_queries":0,"reused":1,"schema_version":1,"time_ms":1798673387268,"transactions":42,"wal_distance_bytes":515160},{"affected":1,"alert":true,"changed_cells":1,"changed_tables":["public.wal_tags"],"cursor":"0/185CE48","events":1,"executed":1,"generation":4,"kind":"impact","lineage_changed":true,"mode":"postgres_wal","poll":7,"poll_ms":54,"queries":[{"delta":{"added":0,"changed_cells":0,"columns":{},"modified":0,"removed":0},"inputs":["public.wal_sales"],"name":"totals","sources":["public.wal_sales"],"status":"reused"},{"delta":{"added":0,"changed_cells":0,"columns":{},"modified":0,"removed":0},"inputs":["totals"],"name":"overview","sources":["public.wal_sales"],"status":"reused"},{"delta":{"added":0,"changed_cells":1,"columns":{"label":1},"modified":1,"removed":0},"inputs":["public.wal_tags"],"name":"tags","sources":["public.wal_tags"],"status":"affected"}],"removed":[],"removed_queries":0,"reused":2,"schema_version":1,"time_ms":1798673387071,"transactions":1,"wal_distance_bytes":128},{"affected":2,"alert":true,"changed_cells":5,"changed_tables":["public.wal_sales"],"cursor":"0/185CDC8","events":4,"executed":2,"generation":3,"kind":"impact","lineage_changed":true,"mode":"postgres_wal","poll":5,"poll_ms":118,"queries":[{"delta":{"added":0,"changed_cells":4,"columns":{"total":4},"modified":4,"removed":0},"inputs":["public.wal_sales"],"name":"totals","sources":["public.wal_sales"],"status":"affected"},{"delta":{"added":0,"changed_cells":1,"columns":{"value":1},"modified":1,"removed":0},"inputs":["totals"],"name":"overview","sources":["public.wal_sales"],"status":"affected"},{"delta":{"added":0,"changed_cells":0,"columns":{},"modified":0,"removed":0},"inputs":["public.wal_tags"],"name":"tags","sources":["public.wal_tags"],"status":"reused"}],"removed":[],"removed_queries":0,"reused":1,"schema_version":1,"time_ms":1798673386270,"transactions":1,"wal_distance_bytes":400}],"interval_ms":150,"kind":"idle","last_change":{"affected":2,"alert":true,"changed_cells":17,"changed_tables":["public.wal_sales"],"cursor":"0/18F72A8","events":1024,"executed":2,"generation":6,"kind":"impact","lineage_changed":true,"mode":"postgres_wal","poll":9,"poll_ms":41,"queries":[{"delta":{"added":0,"changed_cells":16,"columns":{"total":16},"modified":16,"removed":0,"samples":[{"columns":["total"],"kind":"modified"},{"columns":["total"],"kind":"modified"},{"columns":["total"],"kind":"modified"},{"columns":["total"],"kind":"modified"},{"columns":["total"],"kind":"modified"},{"columns":["total"],"kind":"modified"},{"columns":["total"],"kind":"modified"},{"columns":["total"],"kind":"modified"},{"columns":["total"],"kind":"modified"},{"columns":["total"],"kind":"modified"}]},"inputs":["public.wal_sales"],"name":"totals","sources":["public.wal_sales"],"status":"affected"},{"delta":{"added":0,"changed_cells":1,"columns":{"value":1},"modified":1,"removed":0,"samples":[{"columns":["value"],"kind":"modified"}]},"inputs":["totals"],"name":"overview","sources":["public.wal_sales"],"status":"affected"},{"delta":{"added":0,"changed_cells":0,"columns":{},"modified":0,"removed":0,"samples":[]},"inputs":["public.wal_tags"],"name":"tags","sources":["public.wal_tags"],"status":"reused"}],"removed":[],"removed_queries":0,"reused":1,"schema_version":1,"time_ms":1798673387462,"transactions":8,"wal_distance_bytes":116744},"latest":{"affected":0,"alert":false,"changed_cells":0,"changed_tables":[],"cursor":"0/18F72A8","events":0,"executed":0,"generation":6,"kind":"idle","lineage_changed":false,"mode":"postgres_wal","poll":10,"poll_ms":18,"queries":[{"delta":{"added":0,"changed_cells":0,"columns":{},"modified":0,"removed":0,"samples":[]},"inputs":["public.wal_sales"],"name":"totals","sources":["public.wal_sales"],"status":"reused"},{"delta":{"added":0,"changed_cells":0,"columns":{},"modified":0,"removed":0,"samples":[]},"inputs":["totals"],"name":"overview","sources":["public.wal_sales"],"status":"reused"},{"delta":{"added":0,"changed_cells":0,"columns":{},"modified":0,"removed":0,"samples":[]},"inputs":["public.wal_tags"],"name":"tags","sources":["public.wal_tags"],"status":"reused"}],"removed":[],"removed_queries":0,"reused":3,"schema_version":1,"time_ms":1798673387643,"transactions":0,"wal_distance_bytes":0},"samples":[{"cells":0,"events":0,"time_ms":1798673385572},{"cells":0,"events":0,"time_ms":1798673385742},{"cells":0,"events":0,"time_ms":1798673385909},{"cells":0,"events":1,"time_ms":1798673386083},{"cells":5,"events":4,"time_ms":1798673386270},{"cells":0,"events":0,"time_ms":1798673386537},{"cells":1,"events":1,"time_ms":1798673387071},{"cells":17,"events":5376,"time_ms":1798673387268},{"cells":17,"events":1024,"time_ms":1798673387462},{"cells":0,"events":0,"time_ms":1798673387643}],"totals":{"alerts":4,"events":6406,"transactions":53}};
+render(last);
+document.querySelector('details').open=true;
+</script></body></html>

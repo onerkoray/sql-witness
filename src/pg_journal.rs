@@ -15,6 +15,8 @@ use sqlparser::{
 
 #[path = "pg_wal.rs"]
 mod wal;
+#[path = "pg_watch.rs"]
+mod watch;
 #[derive(clap::Args)]
 pub struct Options {
     #[command(flatten)]
@@ -37,6 +39,8 @@ pub struct Options {
     /// Başarılı yerel kayıttan sonra yalnız bu izleyiciye ait yuvayı ilerlet
     #[arg(long, requires = "wal_slot")]
     ack_wal: bool,
+    #[command(flatten)]
+    live: watch::Options,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -270,97 +274,150 @@ fn prepare(
 
 pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
     validate(args)?;
-    let manifest = serde_json::from_slice(&fs::read(&o.manifest)?)?;
+    let manifest = fs::read(&o.manifest)?;
+    let _: Manifest = serde_json::from_slice(&manifest)?;
     let (checkpoint, previous) = Checkpoint::open(&o.state)?;
-    let mut client = pg::connect(&o.server)?;
-    let mut tx = client
-        .build_transaction()
-        .isolation_level(IsolationLevel::RepeatableRead)
-        .read_only(true)
-        .start()?;
-    tx.batch_execute(&format!("SET LOCAL statement_timeout={}; SET LOCAL idle_in_transaction_session_timeout=60000; SET LOCAL search_path=pg_catalog; SET LOCAL TIME ZONE 'UTC'",o.server.timeout_ms))?;
-    let mut ack = None;
-    let (head, events, changed) = if let Some(slot) = &o.wal_slot {
-        let batch = wal::read(&mut tx, o, slot, &previous)?;
-        ack = batch.ack;
-        (batch.head, batch.events, batch.changed)
-    } else {
-        let head = cursor(&mut tx, &o.server)?;
-        let start = if previous.generation == 0 {
-            head.position
-        } else {
-            let prev = previous
-                .journal
-                .as_ref()
-                .context("PostgreSQL günlük durumu gerekli")?;
-            ensure!(
-                prev.identity == head.identity
-                    && prev.position >= 0
-                    && prev.position <= head.position,
-                "Günlük kimliği veya konumu uyuşmuyor. Yeni bir durum dosyasıyla başlangıç alın"
-            );
-            prev.position
-        };
-        let events = head.position - start;
-        let mut count = 0i64;
-        let mut changed = Set::new();
-        for row in tx.query("SELECT relation_id,count(*) FROM sql_witness.events WHERE seq>$1 AND seq<=$2 GROUP BY relation_id",&[&start,&head.position])?{
-        changed.insert(row.try_get::<_,u32>(0)?);
-        count+=row.try_get::<_,i64>(1)?;
+    if o.live.watch {
+        return watch::run(args, o, &manifest, &checkpoint, previous);
     }
-        ensure!(
-            count == events,
-            "Günlükte eksik olay var. Yeni bir durum dosyasıyla başlangıç alın"
-        );
-        (head, events, changed)
-    };
-    let mut next = State {
-        generation: previous.generation.checked_add(1).context("Durum sınırı")?,
-        journal: Some(head),
-        ..State::default()
-    };
-    let mut changed_tables = Set::new();
-    let plans = prepare(
-        &mut tx,
-        manifest,
-        &mut next,
-        &changed,
-        &mut changed_tables,
-        o.publication.as_deref(),
-    )?;
-    changed_tables.extend(
-        next.tables
-            .iter()
-            .filter(|(name, signature)| {
-                previous
-                    .tables
-                    .get(*name)
-                    .is_some_and(|prev| prev != *signature)
-            })
-            .map(|(name, _)| name.clone()),
+    ensure!(
+        previous.pending_alert.is_none(),
+        "Bekleyen bildirim için --watch ve --alerts ile devam edin"
     );
-    let mut run = Run {
-        checkpoint: Some(checkpoint),
-        previous,
-        next,
-        selected: None,
-        changed_tables,
-        baseline: Map::new(),
-        events: Some(events),
-    };
-    let summary = run.measure(args, &plans, |p, keys| {
-        let result = pg::keyed(&mut tx, &p.node.sql, &p.node.key, args.max_rows)?;
-        ensure!(!args.strict || !result.rows.is_empty(), "Boş sonuç");
-        encode(result, args.show_keys, keys)
-    })?;
-    tx.rollback()?;
-    run.finish(args, summary, move || {
+    let mut session = Session::connect(o)?;
+    let (measurement, ack) = session.measure(args, o, &manifest, previous)?;
+    checkpoint.save(&measurement.next)?;
+    session.acknowledge(ack)?;
+    measurement.print()
+}
+
+struct Session {
+    reader: postgres::Client,
+    decoder: Option<postgres::Client>,
+}
+impl Session {
+    fn connect(o: &Options) -> Result<Self> {
+        Ok(Self {
+            reader: pg::connect(&o.server)?,
+            decoder: o
+                .wal_user
+                .as_deref()
+                .map(|role| pg::decoder(&o.server, role))
+                .transpose()?,
+        })
+    }
+    fn acknowledge(&mut self, ack: Option<wal::Ack>) -> Result<()> {
         if let Some(job) = ack {
-            job.advance()
+            job.advance(self.decoder.as_mut().context("WAL bağlantısı gerekli")?)
                 .context("Yerel durum kaydedildi ancak WAL onayı başarısız oldu")?;
         }
         Ok(())
-    })
+    }
+    fn measure(
+        &mut self,
+        args: &Args,
+        o: &Options,
+        manifest: &[u8],
+        previous: State,
+    ) -> Result<(super::Measurement, Option<wal::Ack>)> {
+        let manifest = serde_json::from_slice(manifest)?;
+        let client = &mut self.reader;
+        let mut lag_bytes = None;
+        let mut tx = client
+            .build_transaction()
+            .isolation_level(IsolationLevel::RepeatableRead)
+            .read_only(true)
+            .start()?;
+        tx.batch_execute(&format!("SET LOCAL statement_timeout={}; SET LOCAL idle_in_transaction_session_timeout=60000; SET LOCAL search_path=pg_catalog; SET LOCAL TIME ZONE 'UTC'",o.server.timeout_ms))?;
+        let mut ack = None;
+        let (head, events, changed) = if let Some(slot) = &o.wal_slot {
+            let batch = wal::read(
+                &mut tx,
+                o,
+                slot,
+                &previous,
+                self.decoder.as_mut().context("WAL bağlantısı gerekli")?,
+            )?;
+            lag_bytes = Some(batch.lag_bytes);
+            ack = batch.ack;
+            (batch.head, batch.events, batch.changed)
+        } else {
+            let head = cursor(&mut tx, &o.server)?;
+            let start = if previous.generation == 0 {
+                head.position
+            } else {
+                let prev = previous
+                    .journal
+                    .as_ref()
+                    .context("PostgreSQL günlük durumu gerekli")?;
+                ensure!(
+                    prev.identity == head.identity
+                        && prev.position >= 0
+                        && prev.position <= head.position,
+                    "Günlük kimliği veya konumu uyuşmuyor. Yeni bir durum dosyasıyla başlangıç alın"
+                );
+                prev.position
+            };
+            let events = head.position - start;
+            let mut count = 0i64;
+            let mut changed = Set::new();
+            let stmt = "SELECT relation_id,count(*) FROM sql_witness.events
+                      WHERE seq>$1 AND seq<=$2 GROUP BY relation_id";
+            for row in tx.query(stmt, &[&start, &head.position])? {
+                changed.insert(row.try_get::<_, u32>(0)?);
+                count += row.try_get::<_, i64>(1)?;
+            }
+            ensure!(
+                count == events,
+                "Günlükte eksik olay var. Yeni bir durum dosyasıyla başlangıç alın"
+            );
+            (head, events, changed)
+        };
+        let mut next = State {
+            generation: previous.generation.checked_add(1).context("Durum sınırı")?,
+            journal: Some(head),
+            ..State::default()
+        };
+        let mut changed_tables = Set::new();
+        let plans = prepare(
+            &mut tx,
+            manifest,
+            &mut next,
+            &changed,
+            &mut changed_tables,
+            o.publication.as_deref(),
+        )?;
+        changed_tables.extend(
+            next.tables
+                .iter()
+                .filter(|(name, signature)| {
+                    previous
+                        .tables
+                        .get(*name)
+                        .is_some_and(|prev| prev != *signature)
+                })
+                .map(|(name, _)| name.clone()),
+        );
+        let mut run = Run {
+            previous,
+            next,
+            selected: None,
+            changed_tables,
+            baseline: Map::new(),
+            events: Some(events),
+        };
+        let summary = run.measure(args, &plans, |p, keys| {
+            let result = pg::keyed(&mut tx, &p.node.sql, &p.node.key, args.max_rows)?;
+            ensure!(!args.strict || !result.rows.is_empty(), "Boş sonuç");
+            encode(result, args.show_keys, keys)
+        })?;
+        tx.rollback()?;
+        let mut result = run.finish(args, summary)?;
+        if o.live.watch {
+            result.output["wal_distance_bytes"] = serde_json::json!(lag_bytes);
+        }
+        Ok((result, ack))
+    }
 }
 
 impl Cursor {

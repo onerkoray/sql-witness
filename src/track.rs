@@ -58,6 +58,8 @@ struct Saved {
 struct State {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     journal: Option<journal::Cursor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pending_alert: Option<Json>,
     generation: u64,
     tables: Map<String, String>,
     queries: Map<String, Saved>,
@@ -321,6 +323,12 @@ impl<'a> Checkpoint<'a> {
             .open(sidecar(path, ".lock"))?;
         lock.try_lock()
             .context("Durum başka bir süreç tarafından kullanılıyor")?;
+        let file = Self { path, _lock: lock };
+        let state = file.load()?;
+        Ok((file, state))
+    }
+    fn load(&self) -> Result<State> {
+        let path = self.path;
         let state = if path.try_exists()? {
             let raw = fs::read_to_string(path)?;
             let mut parts = raw.splitn(3, '\n');
@@ -332,7 +340,7 @@ impl<'a> Checkpoint<'a> {
         } else {
             State::default()
         };
-        Ok((Self { path, _lock: lock }, state))
+        Ok(state)
     }
     fn save(&self, state: &State) -> Result<()> {
         let tmp = sidecar(self.path, &format!(".{}.tmp", std::process::id()));
@@ -509,7 +517,6 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
         }
     }
     let mut run = Run {
-        checkpoint,
         previous,
         next,
         selected,
@@ -519,10 +526,24 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
     };
     let summary = run.measure(args, &plans, |p, keys| evaluate(&mut db, p, args, keys))?;
     db.execute_batch("ROLLBACK;")?;
-    run.finish(args, summary, || Ok(()))
+    let measurement = run.finish(args, summary)?;
+    if let Some(file) = checkpoint {
+        file.save(&measurement.next)?;
+    }
+    measurement.print()
 }
-struct Run<'a> {
-    checkpoint: Option<Checkpoint<'a>>,
+struct Measurement {
+    next: State,
+    output: Json,
+    code: ExitCode,
+}
+impl Measurement {
+    fn print(self) -> Result<ExitCode> {
+        writeln!(std::io::stdout().lock(), "{}", self.output)?;
+        Ok(self.code)
+    }
+}
+struct Run {
     previous: State,
     next: State,
     selected: Option<Json>,
@@ -536,7 +557,7 @@ struct Summary<'a> {
     executed: usize,
     topology: bool,
 }
-impl Run<'_> {
+impl Run {
     fn measure<'a>(
         &mut self,
         args: &Args,
@@ -624,14 +645,8 @@ impl Run<'_> {
             topology,
         })
     }
-    fn finish(
-        self,
-        args: &Args,
-        summary: Summary<'_>,
-        acknowledge: impl FnOnce() -> Result<()>,
-    ) -> Result<ExitCode> {
+    fn finish(self, args: &Args, summary: Summary<'_>) -> Result<Measurement> {
         let Self {
-            checkpoint,
             previous,
             next,
             selected,
@@ -650,7 +665,7 @@ impl Run<'_> {
         let changed_cells = reports.iter().map(|r| r.delta.changed_cells).sum::<usize>();
         let lineage_changed = topology
             || !removed.is_empty()
-            || (checkpoint.is_some() && !changed_tables.is_empty())
+            || (selected.is_none() && !changed_tables.is_empty())
             || affected > 0;
         let mut output = json!({"schema_version":1,"mode":if selected.is_some(){"source_impact"}else{"incremental"},
         "executed":executed,"reused":reused,"affected":affected,"changed_cells":changed_cells,
@@ -662,7 +677,7 @@ impl Run<'_> {
                 .context("Günlük konumu eksik")?
                 .report(&mut output);
         }
-        if checkpoint.is_some() {
+        if selected.is_none() {
             output["generation"] = json!(next.generation);
         }
         if !args.counts_only {
@@ -684,18 +699,17 @@ impl Run<'_> {
                 events.zip(next.journal.as_ref()),
             )?;
         }
-        if let Some(file) = checkpoint {
-            file.save(&next)?;
-            acknowledge()?;
-        }
-        writeln!(std::io::stdout().lock(), "{output}")?;
         let fail = match args.fail_on {
             Policy::Never => false,
             Policy::Lineage => lineage_changed,
             Policy::Any => affected > 0 || topology || !removed.is_empty(),
             Policy::Summary => unreachable!(),
         };
-        Ok(ExitCode::from(u8::from(fail)))
+        Ok(Measurement {
+            next,
+            output,
+            code: ExitCode::from(u8::from(fail)),
+        })
     }
 }
 fn render(

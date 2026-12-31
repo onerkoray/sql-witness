@@ -1,0 +1,35 @@
+*{box-sizing:border-box}
+:root{color-scheme:light;--bg:#f7f8fa;--panel:white;--text:#151922;--muted:#566279;--line:#dce1ea;--blue:#3554d7;--amber:#bc5d07;--green:#117554;--soft:#e9efff}
+:root.dark{color-scheme:dark;--bg:#101218;--panel:#191d26;--text:#eff3ff;--muted:#a4b1cc;--line:#333b4d;--blue:#94aaff;--amber:#ffad59;--green:#68deaf;--soft:#252f50}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+main,nav{max-width:1140px;margin:auto;padding:0 26px}
+nav,nav strong,.top,.controls,.heading,.legend,footer,summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav{padding-block:16px}nav strong{font-size:17px;letter-spacing:-.6px;margin-right:auto}
+button{font:inherit;background:var(--panel);color:inherit;cursor:pointer;border:1px solid var(--line);padding:7px 12px;border-radius:7px;font-size:13px}
+button:hover,button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+button:disabled{color:var(--muted);cursor:auto}
+#connection{color:var(--amber);font-weight:600;font-size:13px}#connection.live{color:var(--green)}#connection:before{content:"";display:inline-block;width:8px;height:8px;background:currentColor;border-radius:50%;margin-right:7px}
+.top,.heading,footer{justify-content:space-between}
+.heading{margin:32px 0 21px}.heading small{color:var(--blue);letter-spacing:1.2px;font-weight:650}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,34px);letter-spacing:-1.4px}h2{font-size:17px;letter-spacing:-.5px}
+small,code,time,.axis{font:12px/1.6 "JetBrains Mono",Consolas,monospace}
+small,p,#updated,.axis,time,footer{color:var(--muted)}#updated,footer{font-size:12px}
+.box,.stats{background:var(--panel);border:1px solid var(--line);border-radius:13px;min-width:0}
+.stats,.columns{display:grid;gap:16px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+article{padding:18px 22px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}article+article{border-left:1px solid var(--line)}
+b{display:block;font-size:clamp(21px,3.4vw,31px);color:var(--text);letter-spacing:-1px;margin:3px 0}#events{color:var(--blue)}#count{color:var(--amber)}
+.box{padding:20px 22px}.chart{margin:16px 0}.legend{font-size:12px;margin-top:12px;gap:22px}
+.legend span:before{content:"";display:inline-block;width:14px;height:3px;background:var(--blue);margin:0 6px 3px 0}.legend span+span:before{background:var(--amber)}
+#plot{display:block;width:100%;height:188px;margin-top:6px}
+#plot text{fill:var(--muted);font:11px monospace}
+.axis{display:flex;justify-content:space-between;margin-left:46px}
+footer{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}code{color:var(--text);overflow-wrap:anywhere}
+.columns{grid-template-columns:1.33fr 1fr}p{margin:12px 0;font-size:13px}
+#alerts,#queries{max-height:365px;overflow:auto}
+summary{cursor:pointer;gap:7px;list-style:none}summary:before{content:"›";color:var(--muted);font-size:18px}details[open] summary:before{transform:rotate(90deg)}
+details,.alert{border-top:1px solid var(--line);padding:12px 0}details p,.alert p{margin:5px 0 0;overflow-wrap:anywhere}
+summary span{margin-left:auto;font-size:12px;color:var(--muted)}.affected span,.alert strong{color:var(--amber)}
+.alert time{float:right;margin-left:8px}button.alert{width:100%;display:block;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 6px}button.alert:hover,button.alert[aria-pressed=true]{background:var(--soft)}.alert{font-size:13px}.alert .source{display:block;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}.top{margin-bottom:10px}
+#note{text-align:center;font-size:12px;margin:20px 0 30px}
+@media(max-width:720px){main,nav{padding-inline:14px}.columns{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}article:nth-child(odd){border-left:0}article:nth-child(n+3){border-top:1px solid var(--line)}.box,article{padding:15px}nav{gap:9px}nav strong{font-size:15px}#connection{order:1;width:100%}.heading{margin:19px 0}.controls{gap:9px}button{padding:6px 8px;font-size:12px}#plot{height:168px}small{font-size:11px}}

@@ -1,0 +1,142 @@
+//! Read-only loopback HTTP endpoint. No filesystem routes, request bodies,
+//! external scripts, database credentials or SQL are served.
+use super::{Context, Duration, Json, Result, ensure, json, thread};
+
+use std::{
+    collections::VecDeque,
+    io::{Read, Write},
+    net::{TcpListener, TcpStream},
+    sync::{Arc, RwLock},
+};
+type Snapshot = Arc<RwLock<Arc<Vec<u8>>>>;
+pub(super) struct Panel {
+    snapshot: Snapshot,
+    interval: u64,
+    samples: VecDeque<Json>,
+    alerts: VecDeque<Json>,
+    events: u64,
+    transactions: u64,
+    notifications: u64,
+    last: Option<Json>,
+}
+impl Panel {
+    pub(super) fn start(port: u16, interval: u64) -> Result<Self> {
+        let listener =
+            TcpListener::bind(("127.0.0.1", port)).context("Panel adresi kullanılamıyor")?;
+        let host = listener.local_addr()?.to_string();
+        let token = format!("/{:032x}/", rand::random::<u128>());
+        let snapshot = Arc::new(RwLock::new(Arc::new(br#"{"kind":"starting"}"#.to_vec())));
+        let shared = Arc::clone(&snapshot);
+        eprintln!("http://{host}{token}");
+        thread::Builder::new()
+            .name("dashboard".into())
+            .spawn(move || {
+                for request in listener.incoming() {
+                    let Ok(stream) = request else { break };
+                    let _ = serve(stream, &host, &token, &shared);
+                }
+            })?;
+        Ok(Self {
+            snapshot,
+            interval,
+            samples: VecDeque::new(),
+            alerts: VecDeque::new(),
+            events: 0,
+            transactions: 0,
+            notifications: 0,
+            last: None,
+        })
+    }
+    pub(super) fn update(&mut self, report: &Json) -> Result<()> {
+        if report["kind"] != "retry" {
+            self.events += report["events"].as_u64().unwrap_or_default();
+            self.transactions += report["transactions"].as_u64().unwrap_or_default();
+            self.samples.push_back(json!({"time_ms":report["time_ms"],"events":report["events"],"cells":report["changed_cells"]}));
+            if self.samples.len() > 60 {
+                self.samples.pop_front();
+            }
+            if report["alert"] == true {
+                self.notifications += 1;
+                let mut compact = report.clone();
+                if let Some(queries) = compact.get_mut("queries").and_then(Json::as_array_mut) {
+                    for q in queries {
+                        if let Some(delta) = q["delta"].as_object_mut() {
+                            delta.remove("samples");
+                        }
+                    }
+                }
+                self.alerts.push_front(compact);
+                self.alerts.truncate(25);
+            }
+            if report["kind"] != "idle" || self.last.is_none() {
+                self.last = Some(report.clone());
+            }
+        }
+        let body = serde_json::to_vec(
+            &json!({"kind":report["kind"],"interval_ms":self.interval,"latest":report,
+            "last_change":self.last,"samples":self.samples,"alerts":self.alerts,
+            "totals":{"events":self.events,"transactions":self.transactions,"alerts":self.notifications}}),
+        )?;
+        *self
+            .snapshot
+            .write()
+            .map_err(|_| anyhow::anyhow!("Panel güncellenemedi"))? = Arc::new(body);
+        Ok(())
+    }
+}
+fn serve(mut stream: TcpStream, host: &str, token: &str, shared: &Snapshot) -> Result<()> {
+    stream.set_read_timeout(Some(Duration::from_millis(750)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(2)))?;
+    let mut buf = [0u8; 8192];
+    let mut n = 0;
+    while !buf[..n].windows(4).any(|s| s == b"\r\n\r\n") {
+        let len = stream.read(&mut buf[n..])?;
+        ensure!(len > 0, "Eksik istek");
+        n += len;
+    }
+    let mut lines = std::str::from_utf8(&buf[..n])?.lines();
+    let request = lines
+        .next()
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>();
+    let mut hosts = lines
+        .take_while(|l| !l.is_empty())
+        .filter_map(|l| l.split_once(':'))
+        .filter(|(key, _)| key.eq_ignore_ascii_case("host"))
+        .map(|(_, v)| v.trim());
+    let path = match request.as_slice() {
+        ["GET", path, "HTTP/1.1" | "HTTP/1.0"]
+            if hosts.next() == Some(host) && hosts.next().is_none() =>
+        {
+            path.strip_prefix(token)
+        }
+        _ => None,
+    };
+    let snapshot = shared
+        .read()
+        .map_err(|_| anyhow::anyhow!("Panel okunamadı"))?
+        .clone();
+    let (mime, body): (&str, &[u8]) = match path {
+        Some("") => ("text/html; charset=utf-8", include_bytes!("dashboard.html")),
+        Some("style.css") => ("text/css; charset=utf-8", include_bytes!("dashboard.css")),
+        Some("app.js") => (
+            "text/javascript; charset=utf-8",
+            include_bytes!("dashboard.js"),
+        ),
+        Some("status") => ("application/json", &snapshot),
+        _ => {
+            stream.write_all(
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            )?;
+            return Ok(());
+        }
+    };
+    write!(
+        stream,
+        "HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'\r\nConnection: close\r\n\r\n",
+        body.len()
+    )?;
+    stream.write_all(body)?;
+    Ok(())
+}

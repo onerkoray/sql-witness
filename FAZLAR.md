@@ -65,6 +65,11 @@ Kontrol grubu, aynı sorguları GROUP BY ile sayıp trueup ile inceleyen ekipten
 - SQLite içerik özetleri, PostgreSQL tetikleyici günlüğü ve ayrı bir pgoutput yuvası üzerinden değişen tabloları izle. [Kurulum ve sınırlamalar](IZLEME.md).
 - [Yazma deneyi](wal-validation.json) tamamlanan işlemleri, geri almayı, çakışan güncellemeleri ve tam hesaplama eşitliğini denetler. Canlı trafik ve uzun süreli disk kullanımı pilotta ayrıca ölçülmelidir.
 
+## Sürekli izleme · 0.17.0 geliştirme dalı
+
+- [Canlı takip](CANLI-IZLEME.md) iki kalıcı PostgreSQL bağlantısı ile çalışır. Bağlantı kopması ve bildirim hatalarından dönüş yerel test kapsamındadır.
+- Uzun süreli yükte disk büyümesi, sorguların çalışma süresi ve kuyrukların birikmesi üretim pilotunda ölçülmelidir.
+
 ## Faz 8 · Yayın denetimi
 
 - Windows paketi, kaynak arşivi ve sitenin indirdiği dosyalar aynı sürümü taşımalı. Her sürüm adayı için boyut ve SHA-256 özeti saklanmalı.

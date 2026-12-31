@@ -1,4 +1,6 @@
-# SQL Witness · 0.16.0
+# SQL Witness · 0.17.0-dev.1
+
+**Geliştirme dalı** · [Canlı veri kökeni paneli ve otomatik bildirimler](CANLI-IZLEME.md) için `pg-track --watch` komutunu kullan. Bu özellikler kaynak kodundan derlenir. [Etkileşimli çevrimdışı örneği indir](SQL-Witness-Watch.html). [Yayımlanmış son kararlı sürüm 0.16.0](https://github.com/onerkoray/sql-witness/releases/tag/v0.16.0).
 
 [**0.16.0 kararlı sürüm ve geçiş notları**](SURUM-0.16.0.md)
 
