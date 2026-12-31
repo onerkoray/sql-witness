@@ -36,6 +36,8 @@
 <script src="impact-data.js" defer></script>
 <script src="impact.js" defer></script>
 <script src="graph.js" defer></script>
+<script src="monitor-data.js" defer></script>
+<script src="monitor.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -50,7 +52,7 @@
 </div></header>
 <main>
 <div class="intro"><div><h1 data-t="graphHero">How far does one change travel?</h1>
-<p data-t="graphLede">Explore a recorded PostgreSQL run across two million orders. Select a change, then follow the queries it affects.</p></div>
+<p data-t="graphLede">Explore a recorded PostgreSQL run across two million orders. Select a change, then follow the queries it affects.</p><a id="monitor-jump" href="#monitor">Live dashboard preview ↓</a></div>
 <a class="download btn" href="downloads/SQL-Witness-0.16.0-Windows-x64.zip" download><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 1v12m-5-5 5 5 5-5M2 13v4h16v-4"/></svg><span data-t="download">Windows x64</span> <small>v0.16.0</small></a></div>
 <section id="impact-preview" aria-labelledby="impact-title">
 <div class="trace-head">
@@ -93,6 +95,27 @@
 <small id="local-timing"></small></section>
 </div>
 </details>
+<section id="monitor" aria-labelledby="monitor-title">
+<div class="trace-head">
+<div class="impact-title"><h2 id="monitor-title">Live lineage dashboard</h2><a id="monitor-guide" href="https://github.com/onerkoray/sql-witness/blob/feature/live-lineage-017/CANLI-IZLEME.md">0.17.0 preview ↗</a></div>
+<div class="trace-options"><button id="monitor-sales" aria-pressed="true">sales</button><button id="monitor-catalog" aria-pressed="false">catalog</button></div>
+</div>
+<p id="monitor-intro"></p>
+<div class="monitor-body">
+<div class="monitor-chart">
+<div class="monitor-key"><span id="monitor-events"></span><span id="monitor-cells"></span><button id="monitor-play"></button></div>
+<div id="monitor-bars"></div>
+</div>
+<div class="monitor-detail" aria-live="polite" aria-atomic="true">
+<small id="monitor-step"></small>
+<strong id="monitor-summary"></strong>
+<div><code>totals.total</code><span id="monitor-q0"></span></div>
+<div><code>overview.value</code><span id="monitor-q1"></span></div>
+<div><code>tags.label</code><span id="monitor-q2"></span></div>
+</div>
+</div>
+<div class="trace-bottom"><span id="monitor-history"></span><span id="monitor-outcome"></span></div>
+</section>
 <section id="parallel-scan" aria-labelledby="parallel-title">
 <div class="scan-copy"><h2 id="parallel-title" data-t="parallelTitle">Parallel source screening</h2>
 <p id="scan-summary"></p>
