@@ -30,7 +30,10 @@ def exercise(admin, base, auth, folder, ui):
     run(*flags, "--max-polls", "1", "--show-keys", code=2)
     run(*flags, "--max-polls", "1", "--html", folder/"bad.html", code=2)
     run(*flags[:-2], "--max-polls", "1", "--interval-ms", "0", code=2)
+    run(*flags, "--max-polls", "1", "--webhook-env", "SW_HOOK", code=2)
     assert not state.exists()
+    if ui:
+        flags.extend(["--history", folder / "history.sqlite"])
 
     start = monotonic()
     proc = subprocess.Popen([*flags, "--dashboard", "0"], stdout=subprocess.PIPE,
@@ -141,6 +144,8 @@ def exercise(admin, base, auth, folder, ui):
         interrupted = state.read_bytes()
         saved = json.loads(interrupted.split(b"\n", 2)[2])
         assert saved["pending_alert"]["changed_cells"] == 2
+        if ui:
+            assert saved["pending_history"]["report"] == saved["pending_alert"]
         alerts.unlink()
         parked.rename(alerts)
     finally:
@@ -151,6 +156,9 @@ def exercise(admin, base, auth, folder, ui):
         proc.stderr.close()
 
     files = len(list(alerts.glob("*.json")))
+    if ui:
+        run(*flags[:-2], "--max-polls", "1", code=2)
+        assert position() == before
     resumed = run(*flags, "--max-polls", "2")
     assert len(resumed) == 2 and all(r["events"] == 0 for r in resumed)
     assert position() != before and len(list(alerts.glob("*.json"))) == files + 1
@@ -163,6 +171,11 @@ def exercise(admin, base, auth, folder, ui):
     small, = run(*flags, "--max-polls", "1", "--min-cells", "2")
     assert small["kind"] == "change" and not small["alert"]
     admin("UPDATE wal_tags SET label='last' WHERE id=1")
+    if ui:
+        assert small["history"]["stored"] == retried["history"]["stored"] + 1
+        assert retried["history"]["stored"] == resumed[-1]["history"]["stored"] + 1
+        run(*flags, "--max-polls", "1", "--counts-only", code=2)
+        flags[-1] = folder / "private.sqlite"
     masked, = run(*flags, "--max-polls", "1", "--counts-only")
     assert masked["alert"] and "queries" not in masked and "changed_tables" not in masked
     admin("SELECT pg_drop_replication_slot('sw_test')")

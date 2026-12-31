@@ -16,7 +16,7 @@ use sqlparser::{
 #[path = "pg_wal.rs"]
 mod wal;
 #[path = "pg_watch.rs"]
-mod watch;
+pub(crate) mod watch;
 #[derive(clap::Args)]
 pub struct Options {
     #[command(flatten)]
@@ -278,11 +278,11 @@ pub fn run(args: &Args, o: &Options) -> Result<ExitCode> {
     let _: Manifest = serde_json::from_slice(&manifest)?;
     let (checkpoint, previous) = Checkpoint::open(&o.state)?;
     if o.live.watch {
-        return watch::run(args, o, &manifest, &checkpoint, previous);
+        return watch::run(args, o, &manifest, &checkpoint, previous, None);
     }
     ensure!(
-        previous.pending_alert.is_none(),
-        "Bekleyen bildirim için --watch ve --alerts ile devam edin"
+        previous.pending_alert.is_none() && previous.pending_history.is_none(),
+        "Bekleyen kayıt için --watch ve önceki teslim seçenekleriyle devam edin"
     );
     let mut session = Session::connect(o)?;
     let (measurement, ack) = session.measure(args, o, &manifest, previous)?;
@@ -298,11 +298,11 @@ struct Session {
 impl Session {
     fn connect(o: &Options) -> Result<Self> {
         Ok(Self {
-            reader: pg::connect(&o.server)?,
+            reader: pg::connection(&o.server, &o.server.user, o.live.reader_env())?,
             decoder: o
                 .wal_user
                 .as_deref()
-                .map(|role| pg::decoder(&o.server, role))
+                .map(|role| pg::decoder(&o.server, role, o.live.decoder_env()))
                 .transpose()?,
         })
     }

@@ -65,7 +65,7 @@ pub(crate) struct Server {
     pub(crate) user: String,
     /// Özel güven kökleri (PEM). Verilmezse WebPKI kökleri kullanılır
     #[arg(long)]
-    ca: Option<PathBuf>,
+    pub(crate) ca: Option<PathBuf>,
     /// Her SQL ifadesi için sunucu zaman sınırı
     #[arg(long,default_value_t=30000,value_parser=clap::value_parser!(u32).range(1..=300000))]
     pub(crate) timeout_ms: u32,
@@ -74,14 +74,14 @@ pub(crate) struct Server {
 pub(crate) fn connect(o: &Server) -> Result<postgres::Client> {
     connection(o, &o.user, "SQL_WITNESS_PGPASSWORD")
 }
-pub(crate) fn decoder(o: &Server, role: &str) -> Result<postgres::Client> {
+pub(crate) fn decoder(o: &Server, role: &str, password_env: &str) -> Result<postgres::Client> {
     ensure!(
         role != o.user && !role.is_empty(),
         "WAL okuyucusu için ayrı rol gerekli"
     );
-    connection(o, role, "SQL_WITNESS_WAL_PASSWORD")
+    connection(o, role, password_env)
 }
-fn connection(o: &Server, role: &str, password_env: &str) -> Result<postgres::Client> {
+pub(crate) fn connection(o: &Server, role: &str, password_env: &str) -> Result<postgres::Client> {
     ensure!(
         !o.host.is_empty() && !o.host.contains(['/', '\\']) && !o.host.starts_with('@'),
         "TCP sunucu adı gerekli"

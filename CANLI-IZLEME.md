@@ -2,7 +2,7 @@
 
 Bu geliştirme dalında `pg-track --watch` PostgreSQL 16–19 üzerinde iki TLS bağlantısını açık tutar. Bir bağlantı `pgoutput` değişikliklerini, diğeri salt okunur bir anlık görüntü içinde bağımlı sorguları okur. Her tur bitince varsayılan olarak bir saniye bekler. Uçtan uca gecikme WAL'ın diske yazılmasına, ölçüm süresine, bekleme aralığına ve panelin yenileme süresine bağlıdır.
 
-[Çevrimdışı panel örneği](SQL-Witness-Watch.html) PostgreSQL 19 denemesindeki gerçek ölçümleri içerir. HTML dosyasını indirip tarayıcıda aç. Bir bildirime tıklayarak o andaki sorguların durumunu karşılaştır.
+[Çevrimdışı panel örneği](SQL-Witness-Watch.html) PostgreSQL 19 denemesindeki gerçek ölçümleri içerir. HTML dosyasını indirip tarayıcıda aç. Seçiciden `sales`, `catalog` veya ayrı yük deneyi olan `load_test` kaydını aç. Bir bildirime tıklayarak o andaki sorguların durumunu karşılaştır.
 
 ## İlk çalıştırma
 
@@ -49,9 +49,9 @@ Panel oturum toplamlarını, son 60 ölçümü ve son 25 bildirimi gösterir. Bi
 
 Standart çıktı her satırda bağımsız bir JSON nesnesi taşır. `kind` değeri ilk tam ölçümde `baseline`, sakin bir turda `idle`, eşik altı harekette `change`, etki bildiriminde `impact`, geçici bağlantı sorununda `retry` olur. `poll` oturumdaki başarılı ölçümleri, `generation` yerel durumun sürümünü sayar. Boş turlar normalde dosyayı yeniden yazmaz. İlk ölçüm alarm üretmez.
 
-Bildirimleri tüketmek için `alert=true` olan satırları seç veya `--alerts` dizinindeki `impact-*.json` dosyalarını izle. Tarayıcı bildirimleri panelde kullanıcı izniyle açılır ve yalnızca sayfa açıkken çalışır. Paneldeki geçmiş geçicidir. Kalıcı teslim için bildirim dizinini kullan. Dosyalar otomatik silinmez. Oturum kesintilerinde terminal ve tarayıcı bildirimleri kaçabilir.
+Bildirimleri tüketmek için `alert=true` olan satırları seç veya `--alerts` dizinindeki `impact-*.json` dosyalarını izle. Tarayıcı bildirimleri panelde kullanıcı izniyle açılır ve yalnızca sayfa açıkken çalışır. Tek kaynakta geçmişi korumak için `--history` kullan. Yerel dosya bildirimleri ayrıca etkinleştirilebilir. Dosyalar otomatik silinmez. Oturum kesintilerinde terminal ve tarayıcı bildirimleri kaçabilir.
 
-İzleyici önce sonuçlarla bekleyen bildirimi aynı yerel duruma kaydeder. Bildirim dosyası oluşturulup doğrulandıktan sonra bekleyen kayıt temizlenir ve yuva ilerletilir. Teslim başarısızsa izleyici hata kodu 2 ile durur. Dizini düzeltip aynı komutla tekrar çalıştır. Aynı içerik için aynı dosya adı kullanılır. Bekleyen bildirim varken tek seferlik komutla devam edilemez. Her zaman süreç başına tek durum dosyası ve özel bir yuva kullan.
+İzleyici önce sonuçlarla bekleyen bildirimi aynı yerel duruma kaydeder. Bildirim dosyası oluşturulup doğrulandıktan sonra bekleyen kayıt temizlenir ve yuva ilerletilir. Yerel dosya yazılamazsa ilgili izleyici durur. Tek kaynaklı komut hata kodu 2 döndürür. Dizini düzeltip aynı komutla tekrar çalıştır. Aynı içerik için aynı dosya adı kullanılır. Bekleyen bildirim varken tek seferlik komutla devam edilemez. Her kaynak için ayrı bir durum dosyası ve özel bir yuva kullan.
 
 ## Sınırlar
 
@@ -60,7 +60,44 @@ Bildirimleri tüketmek için `alert=true` olan satırları seç veya `--alerts` 
 - Uzun duraklamalar ve yayında işlem olmaması WAL birikimine neden olabilir. `restart_lsn`, `confirmed_flush_lsn`, `wal_status` ve boş diski izle. Deneme sonunda yuvayı [kurulum kılavuzundaki](IZLEME.md#wal) talimata göre kaldır. Bu komut sunucuda otomatik yuva oluşturmaz veya silmez.
 - `--show-keys`, `--html` ve hata eşiğiyle çalışan `--fail-on` seçenekleri sürekli modda kullanılamaz. Panel sorgu, tablo ve sütun adları içerebilir. Yalnızca güvenilir cihazda kullan.
 
+## Kalıcı ölçümler
+
+Tek kaynaklı `pg-track --watch` komutuna `--history demo.sqlite --keep 10000` ekle. Her başarılı kontrol, sakin turlar dahil, bir ölçüm oluşturur. Varsayılan sınır kaynak başına 10.000 ölçüm, izin verilen aralık 1–10.000.000. Süre olarak karşılığı kontrol sıklığına göre değişir. Eski ölçümler silindiğinde SQLite boş alanı yeniden kullanabilir. Bu işlem dosyayı otomatik küçültmez.
+
+Yeniden başlatmada son 60 ölçüm, saklanan son hareket ve en fazla 25 bildirim yüklenir. Oturum sayaçları sıfırdan başlar. SQLite dosyasını, yan dosyalarını ve durum dosyasını birlikte koru. Şifrelenmemiş geçmiş sorgu adları ve sütun bilgileri içerebilir. Gizlilik modunu, kaynak veya durum yolunu değiştirirsen ayrı bir geçmiş dosyası kullan. Aynı izleyiciyi yeniden başlatırken aynı yolları ver.
+
+Daha eski ölçümleri salt okunur incelemek için örnek bir sorgu aşağıda.
+
+```sql
+SELECT datetime(time_ms / 1000.0, 'unixepoch') AS utc, kind,
+       json_extract(report, '$.events') AS events,
+       json_extract(report, '$.changed_cells') AS changed_cells
+FROM measurements ORDER BY seq DESC LIMIT 200;
+```
+
+## Webhook teslimi
+
+`--history demo.sqlite --webhook-env SALES_WEBHOOK_URL` kullan. Sürece bu isimde bir ortam değişkeni ile HTTPS adresi sağla. URL'yi komut satırına veya yapılandırmaya yazma. HTTP yalnızca yerel testlerde `127.0.0.1` için açıktır. Yönlendirme izlenmez.
+
+Eşiği geçen her etki, ölçümle aynı SQLite işleminde teslim kuyruğuna yazılır. WAL onayı yerel kayıt tamamlandıktan sonra verilir. Ayrı bir işçi JSON gövdeli POST isteği gönderir. Gövdede `type=sql-witness.impact`, `schema_version=1`, `id`, `time_ms`, `generation`, `events`, `transactions`, `affected` ve `changed_cells` bulunur. Çoklu izlemede `source` takma adı eklenir. Takma adlarda özel bilgi kullanma. Sorgular, satır değerleri, bağlantı adresleri ve parolalar gönderilmez.
+
+2xx yanıt teslimi tamamlar. Hata veya dört saniyelik zaman aşımında bekleme bir saniyeden başlayarak beş dakikaya kadar artar. Teslim **en az bir kez** denenir. Alıcı tekrarlanan istekleri `Idempotency-Key` başlığıyla ayıklamalıdır. Teslim sırası değişebilir. Süreç durduğunda bekleyen istekler aynı geçmiş ve hedefle yeniden başlatıldığında devam eder. Bekleyen kayıtlar varken hedef değişikliği reddedilir. Kuyruk `--keep` sınırından bağımsızdır. Uzun kesintilerde bekleyen sayısını ve disk alanını izle.
+
+## Birden fazla veritabanı
+
+[Örnek yapılandırmada](examples/pg-monitor.json) her veritabanına kendi kullanıcılarını, parola ortam değişkeni adlarını, yayın ve ayrılmış yuvasını tanımla. `manifest` ve isteğe bağlı `ca` yolları yapılandırma dosyasına göredir. Örnekte `sales` ve `catalog` için iki veritabanı gerekir. Deneme SQL dosyasındaki `sw_test` yuva adını her birinde ilgili `sw_sales` veya `sw_catalog` ile değiştir. Webhook kullanmayacaksan `webhook_env` alanını kaldır.
+
+```sh
+target/release/sql-witness pg-monitor --config examples/pg-monitor.json --state-dir monitor-data --ack-wal --dashboard 0 --keep 10000
+```
+
+1–16 kaynağın her biri için iki PostgreSQL bağlantısı, ayrı bir `.swtrack` dosyası ve SQLite geçmişi kullanılır. Kaynak adları 1–48 karakter uzunluğunda olmalıdır. Küçük ASCII harfleri, rakamlar, tire ve alt çizgi kullanılabilir. Paneldeki **Veritabanı** seçicisiyle kaynak değiştir. JSON satırlarındaki `source` aynı adı gösterir. Ortak yapılandırma hataları başlangıcı engeller. Çalışırken bir izleyici durursa `kind=error` üretir, diğerleri devam eder. Durmuş bir kaynağın yuvasında WAL birikebilir. Sorunu giderdikten sonra izleyiciyi yeniden başlat.
+
+[Ana sayfa paneli](https://sqlwitness.korayoner.dev/#monitor) yerel denemedeki altı etkiyi her veritabanı için sırayla oynatır. Web sayfası veritabanına veya yerel panele bağlanmaz.
+
 ## Yerel doğrulama
+
+[Çoklu izleme raporu](fleet-validation.json) PostgreSQL 16–19 üzerinde iki veritabanını, 503 sonrası yeniden teslimi, kaynakların ayrı çalışmasını ve geçmiş sınırını denetler. Aynı deneyi Chrome ve Node.js kurulu bir ortamda `--watch-ui` yerine `--fleet-test` vererek çalıştırabilirsin. Ana sayfanın örnek verilerini yeniden üretmek için bu deneyin ardından `node scripts/monitor-data.mjs` çalıştır.
 
 [Ölçüm raporu](watch-validation.json) geçici veritabanlarında yapılan sentetik denemelere aittir. `observed_commit_and_poll_ms` yazma istemcisinin başlatılmasından ilk etki çıktısının alınmasına kadar geçen tek bir ölçümdür. Bir üretim gecikmesi garantisi değildir.
 
@@ -68,7 +105,8 @@ Bildirimleri tüketmek için `alert=true` olan satırları seç veya `--alerts` 
 python -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(pg_config --bindir)" --watch-test
 npm ci --ignore-scripts
 python -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(pg_config --bindir)" --watch-ui
-node scripts/build-watch.mjs
+python -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(pg_config --bindir)" --fleet-test
+node scripts/build-watch.mjs target/watch-preview.html --fleet
 ```
 
 Son komut kaydedilen oturumu `target/watch-preview.html` içine yazar. İlk komut Python, OpenSSL ve PostgreSQL araçları gerektirir. İkinci deney için Node.js ve Chrome da gerekir. Test yalnızca kendi geçici veritabanını kullanır. WAL bağlantısını keser, bildirim dizinini erişilemez hale getirir ve izleyiciyi yeniden başlatır. Ardından kalan olayları, bildirimlerin yeniden teslimini ve kimliklerin gizlenmesini denetler.

@@ -3,13 +3,15 @@
 use super::{Context, Duration, Json, Result, ensure, json, thread};
 
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
     io::{Read, Write},
     net::{TcpListener, TcpStream},
     sync::{Arc, RwLock},
 };
 type Snapshot = Arc<RwLock<Arc<Vec<u8>>>>;
-pub(super) struct Panel {
+type Fleet = Arc<RwLock<BTreeMap<String, Json>>>;
+pub(in super::super) struct Panel {
+    fleet: Option<(Fleet, String)>,
     snapshot: Snapshot,
     interval: u64,
     samples: VecDeque<Json>,
@@ -21,6 +23,58 @@ pub(super) struct Panel {
 }
 impl Panel {
     pub(super) fn start(port: u16, interval: u64) -> Result<Self> {
+        Ok(Self::new(Self::listen(port)?, interval, None))
+    }
+    pub(super) fn fleet(
+        port: u16,
+        interval: u64,
+        names: &[String],
+    ) -> Result<BTreeMap<String, Self>> {
+        let snapshot = Self::listen(port)?;
+        let group: Fleet = Arc::new(RwLock::new(
+            names
+                .iter()
+                .map(|name| (name.clone(), json!({"kind":"starting"})))
+                .collect(),
+        ));
+        Ok(names
+            .iter()
+            .map(|name| {
+                (
+                    name.clone(),
+                    Self::new(
+                        snapshot.clone(),
+                        interval,
+                        Some((group.clone(), name.clone())),
+                    ),
+                )
+            })
+            .collect())
+    }
+    pub(super) fn reporter(&self) -> impl Fn(Json) -> Result<()> + use<> {
+        let snapshot = self.snapshot.clone();
+        let fleet = self.fleet.clone();
+        move |mut data: Json| {
+            if let Some((group, name)) = &fleet {
+                let mut members = group
+                    .write()
+                    .map_err(|_| anyhow::anyhow!("Panel grubu kilitli"))?;
+                members.insert(name.clone(), data);
+                data = json!({"kind":"fleet","sources":&*members});
+                *snapshot
+                    .write()
+                    .map_err(|_| anyhow::anyhow!("Panel kilitli"))? =
+                    Arc::new(serde_json::to_vec(&data)?);
+            } else {
+                *snapshot
+                    .write()
+                    .map_err(|_| anyhow::anyhow!("Panel kilitli"))? =
+                    Arc::new(serde_json::to_vec(&data)?);
+            }
+            Ok(())
+        }
+    }
+    fn listen(port: u16) -> Result<Snapshot> {
         let listener =
             TcpListener::bind(("127.0.0.1", port)).context("Panel adresi kullanılamıyor")?;
         let host = listener.local_addr()?.to_string();
@@ -36,7 +90,11 @@ impl Panel {
                     let _ = serve(stream, &host, &token, &shared);
                 }
             })?;
-        Ok(Self {
+        Ok(snapshot)
+    }
+    fn new(snapshot: Snapshot, interval: u64, fleet: Option<(Fleet, String)>) -> Self {
+        Self {
+            fleet,
             snapshot,
             interval,
             samples: VecDeque::new(),
@@ -45,9 +103,18 @@ impl Panel {
             transactions: 0,
             notifications: 0,
             last: None,
-        })
+        }
     }
-    pub(super) fn update(&mut self, report: &Json) -> Result<()> {
+    pub(super) fn restore(&mut self, reports: Vec<Json>) -> Result<()> {
+        for report in reports {
+            self.collect(&report);
+        }
+        self.events = 0;
+        self.transactions = 0;
+        self.notifications = 0;
+        Ok(())
+    }
+    fn collect(&mut self, report: &Json) {
         if report["kind"] != "retry" {
             self.events += report["events"].as_u64().unwrap_or_default();
             self.transactions += report["transactions"].as_u64().unwrap_or_default();
@@ -72,16 +139,14 @@ impl Panel {
                 self.last = Some(report.clone());
             }
         }
-        let body = serde_json::to_vec(
-            &json!({"kind":report["kind"],"interval_ms":self.interval,"latest":report,
+    }
+    pub(super) fn update(&mut self, report: &Json) -> Result<()> {
+        self.collect(report);
+        self.reporter()(
+            json!({"kind":report["kind"],"interval_ms":self.interval,"latest":report,
             "last_change":self.last,"samples":self.samples,"alerts":self.alerts,
             "totals":{"events":self.events,"transactions":self.transactions,"alerts":self.notifications}}),
-        )?;
-        *self
-            .snapshot
-            .write()
-            .map_err(|_| anyhow::anyhow!("Panel güncellenemedi"))? = Arc::new(body);
-        Ok(())
+        )
     }
 }
 fn serve(mut stream: TcpStream, host: &str, token: &str, shared: &Snapshot) -> Result<()> {

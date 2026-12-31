@@ -15,6 +15,11 @@ use std::{
 
 #[path = "dashboard.rs"]
 mod dashboard;
+#[path = "fleet.rs"]
+mod fleet;
+#[path = "watch_store.rs"]
+mod store;
+pub(crate) use fleet::{Fleet, monitor};
 
 #[derive(clap::Args)]
 pub(super) struct Options {
@@ -39,6 +44,31 @@ pub(super) struct Options {
     /// Geçici bağlantı hatasında artan beklemeli yeniden deneme sayısı (varsayılan 5)
     #[arg(long,requires="watch",value_parser=clap::value_parser!(u32).range(0..=30))]
     retries: Option<u32>,
+    /// Ölçümleri saklayacak yerel SQLite dosyası
+    #[arg(long, requires = "watch")]
+    history: Option<PathBuf>,
+    /// Saklanacak son ölçüm sayısı (varsayılan 10000)
+    #[arg(long,requires="history",value_parser=clap::value_parser!(u32).range(1..=10000000))]
+    keep: Option<u32>,
+    /// HTTPS webhook adresini içeren ortam değişkeninin adı
+    #[arg(long, requires = "history")]
+    webhook_env: Option<String>,
+    #[arg(skip)]
+    source: Option<String>,
+    #[arg(skip)]
+    credentials: Option<(String, String)>,
+}
+impl Options {
+    pub(super) fn reader_env(&self) -> &str {
+        self.credentials
+            .as_ref()
+            .map_or("SQL_WITNESS_PGPASSWORD", |p| p.0.as_str())
+    }
+    pub(super) fn decoder_env(&self) -> &str {
+        self.credentials
+            .as_ref()
+            .map_or("SQL_WITNESS_WAL_PASSWORD", |p| p.1.as_str())
+    }
 }
 
 fn now() -> u64 {
@@ -88,11 +118,25 @@ fn deliver(folder: &Path, alert: &Json) -> Result<()> {
     fs::File::open(folder)?.sync_all()?;
     Ok(())
 }
-fn drain(file: &Checkpoint<'_>, state: &mut State, folder: Option<&Path>) -> Result<()> {
+fn drain(
+    file: &Checkpoint<'_>,
+    state: &mut State,
+    folder: Option<&Path>,
+    store: &mut Option<store::Store>,
+) -> Result<()> {
+    let pending = state.pending_history.is_some() || state.pending_alert.is_some();
+    if let Some(report) = state.pending_history.take() {
+        store
+            .as_mut()
+            .context("Bekleyen ölçüm için aynı --history dosyası gerekli")?
+            .replay(&report)?;
+    }
     if let Some(alert) = state.pending_alert.take() {
         let dir = folder.context("Bekleyen bildirim var. Aynı --alerts dizinini kullanın")?;
         deliver(dir, &alert).context("Bildirim yazılamadı. WAL konumu onaylanmadı")?;
-        file.save(state)?;
+    }
+    if pending {
+        file.write_state(state, false)?;
     }
     Ok(())
 }
@@ -116,6 +160,7 @@ fn poll(
     manifest: &[u8],
     file: &Checkpoint<'_>,
     previous: State,
+    store: &mut Option<store::Store>,
 ) -> Result<(State, Json)> {
     let started = Instant::now();
     let old_generation = previous.generation;
@@ -131,6 +176,10 @@ fn poll(
     output["kind"] = json!(kind);
     output["time_ms"] = json!(now());
     output["alert"] = json!(kind == "impact");
+    if let Some(name) = &o.live.source {
+        output["source"] = json!(name);
+    }
+    output["poll_ms"] = json!(started.elapsed().as_millis() as u64);
     if kind == "impact" && o.live.alerts.is_some() {
         state.pending_alert = Some(output.clone());
     }
@@ -141,11 +190,20 @@ fn poll(
     {
         state.generation = old_generation;
         output["generation"] = json!(old_generation);
+        if let Some(history) = store {
+            history.record(&output)?;
+        }
     } else {
+        if let Some(history) = store {
+            state.pending_history = Some(history.envelope(&output));
+        }
         file.save(&state)?;
-        drain(file, &mut state, o.live.alerts.as_deref())?;
+        drain(file, &mut state, o.live.alerts.as_deref(), store)?;
     }
     session.acknowledge(ack)?;
+    if let Some(history) = store {
+        output["history"] = history.status()?;
+    }
     output["poll_ms"] = json!(started.elapsed().as_millis() as u64);
     Ok((state, output))
 }
@@ -156,21 +214,27 @@ pub(super) fn run(
     manifest: &[u8],
     file: &Checkpoint<'_>,
     mut state: State,
+    shared_panel: Option<dashboard::Panel>,
 ) -> Result<ExitCode> {
     let options = &o.live;
     ensure!(
         !args.show_keys && args.html.is_none() && matches!(args.fail_on, Policy::Never),
         "--watch ile --show-keys, --html veya hata eşiği kullanılamaz"
     );
+    let mut store = store::Store::open(o, args.counts_only)?;
     if let Some(dir) = &options.alerts {
         fs::create_dir_all(dir)?;
     }
-    drain(file, &mut state, options.alerts.as_deref())?;
+    drain(file, &mut state, options.alerts.as_deref(), &mut store)?;
     let interval = options.interval_ms.unwrap_or(1000);
     let mut panel = options
         .dashboard
         .map(|port| dashboard::Panel::start(port, interval))
-        .transpose()?;
+        .transpose()?
+        .or(shared_panel);
+    if let (Some(p), Some(db)) = (&mut panel, &store) {
+        p.restore(db.restore()?)?;
+    }
     let mut session = None;
     let mut failures = 0;
     let mut polls = 0;
@@ -186,6 +250,7 @@ pub(super) fn run(
                 manifest,
                 file,
                 state,
+                &mut store,
             )
         })();
         match result {
@@ -207,7 +272,10 @@ pub(super) fn run(
                 session = None;
                 let delay = (250u64 << failures.min(7)).min(30000);
                 failures += 1;
-                let notice = json!({"kind":"retry","time_ms":now(),"attempt":failures,"delay_ms":delay,"alert":false});
+                let mut notice = json!({"kind":"retry","time_ms":now(),"attempt":failures,"delay_ms":delay,"alert":false});
+                if let Some(name) = &options.source {
+                    notice["source"] = json!(name);
+                }
                 if let Some(panel) = &mut panel {
                     panel.update(&notice)?;
                 }
@@ -215,7 +283,7 @@ pub(super) fn run(
                 thread::sleep(Duration::from_millis(delay));
                 state = file.load()?;
                 ensure!(state.generation > 0 || polls == 0, "Takip durumu kayboldu");
-                drain(file, &mut state, options.alerts.as_deref())?;
+                drain(file, &mut state, options.alerts.as_deref(), &mut store)?;
             }
             Err(e) => return Err(e),
         }

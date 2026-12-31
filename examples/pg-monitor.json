@@ -1,0 +1,31 @@
+{
+  "sources": [
+    {
+      "name": "sales",
+      "host": "localhost",
+      "port": 5432,
+      "database": "sales",
+      "user": "witness_reader",
+      "wal_user": "witness_wal",
+      "password_env": "SALES_READER_PASSWORD",
+      "wal_password_env": "SALES_WAL_PASSWORD",
+      "publication": "sw_test_pub",
+      "wal_slot": "sw_sales",
+      "manifest": "pg-wal.json",
+      "webhook_env": "SALES_WEBHOOK_URL"
+    },
+    {
+      "name": "catalog",
+      "host": "localhost",
+      "port": 5432,
+      "database": "catalog",
+      "user": "witness_reader",
+      "wal_user": "witness_wal",
+      "password_env": "CATALOG_READER_PASSWORD",
+      "wal_password_env": "CATALOG_WAL_PASSWORD",
+      "publication": "sw_test_pub",
+      "wal_slot": "sw_catalog",
+      "manifest": "pg-wal.json"
+    }
+  ]
+}

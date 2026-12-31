@@ -1,4 +1,4 @@
-// Make a standalone inspection copy from the disposable --watch-ui test only.
+// Make a standalone inspection copy from disposable local PostgreSQL fixtures.
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const read=file=>readFileSync(file,'utf8').replaceAll('\r\n','\n');
@@ -11,16 +11,30 @@ for (const alert of sample.alerts) {
  assert(alert.changed_tables.every(table=>['public.wal_sales','public.wal_tags'].includes(table)));
  assert.deepEqual(alert.queries.map(q=>q.name),['totals','overview','tags']);
 }
-const embed=JSON.stringify(sample).replaceAll('<','\\u003c');
+const sources={};
+if(process.argv.includes('--fleet')){
+ const data=JSON.parse(read('target/fleet-recording.json'));
+ for(const key of ['sales','catalog']){
+  const d=data[key];
+  assert.equal(d.latest.source,key);
+  assert.equal(d.alerts.length,6);
+  assert.equal(d.latest.history.delivered,key==='sales'?6:0);
+  assert.equal(d.totals.events,key==='sales'?183:35);
+  sources[key]=d;
+ }
+}
+sources.load_test=sample;
+const embed=JSON.stringify({kind:'fleet',sources}).replaceAll('<','\\u003c');
 const js=read('src/dashboard.js').split('async function refresh(){');
 assert.equal(js.length,2);
 const setup=`
 $('notify').hidden=true;
 $('pause').hidden=true;
 put('note','Yerel PostgreSQL deneyi · Bir bildirim seçerek o ölçümün sorgularını ve sütunlarını incele.');
-status('Kaydedilmiş oturum');
-last=${embed};
-render(last);
+updatePanel(${embed});
+const recorded=()=>status('Kaydedilmiş oturum');
+$('source').addEventListener('change',recorded);
+recorded();
 document.querySelector('details').open=true;
 `;
 const html=read('src/dashboard.html')

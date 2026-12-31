@@ -166,11 +166,23 @@ def exercise(exe, bindir, openssl, folder, docker):
         """)
         if args.wide:
             return wide_scan(admin_query, run, example, args.wide, cmd(exe, "--version"), version)
-        if args.watch_test or args.watch_ui:
+        if args.watch_test or args.watch_ui or args.fleet_test:
             import watch_test
             password = secrets.token_urlsafe(36)
             admin_query(f"CREATE ROLE witness_wal LOGIN REPLICATION PASSWORD '{password}'")
             admin_query(example("pg-wal.sql"))
+            if args.fleet_test:
+                import fleet_test
+                admin_query("CREATE DATABASE catalog")
+
+                def catalog(sql):
+                    return cmd(bindir / "psql", "-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1",
+                               *addr[:-1], "catalog", sql=sql, password=admin)
+
+                catalog(example("pg-wal.sql").replace("'sw_test'", "'sw_catalog'"))
+                result = fleet_test.exercise(exe, folder, port, admin_query, catalog,
+                                             dict(auth, SW_READER=reader, SW_DECODER=password))
+                return dict(engine=cmd(exe,"--version"), server="PostgreSQL "+version, **result)
             watch = watch_test.exercise(admin_query, [exe,"pg-track",*base[2:10],"--ca",ca],
                                         dict(auth, SQL_WITNESS_WAL_PASSWORD=password),folder,args.watch_ui)
             return dict(engine=cmd(exe,"--version"),server="PostgreSQL "+version,**watch)
@@ -469,6 +481,7 @@ if __name__ == "__main__":
     parser.add_argument("--pg-bin", type=Path, required=True)
     parser.add_argument("--docker", choices=["16","17","18","19"], help="Use a fresh local Docker image for the selected server version")
     parser.add_argument("--load", action="store_true")
+    parser.add_argument("--fleet-test", action="store_true", help="Check two databases, webhook recovery and history in Chrome")
     parser.add_argument("--watch-test", action="store_true", help="Check the continuous pgoutput consumer on a disposable cluster")
     parser.add_argument("--watch-ui", action="store_true", help="Also test the live dashboard in Chrome")
     parser.add_argument("--wal-load", action="store_true", help="Run concurrent writers against a disposable pgoutput slot")

@@ -60,6 +60,8 @@ struct State {
     journal: Option<journal::Cursor>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pending_alert: Option<Json>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pending_history: Option<Json>,
     generation: u64,
     tables: Map<String, String>,
     queries: Map<String, Saved>,
@@ -343,6 +345,9 @@ impl<'a> Checkpoint<'a> {
         Ok(state)
     }
     fn save(&self, state: &State) -> Result<()> {
+        self.write_state(state, state.generation == 1)
+    }
+    fn write_state(&self, state: &State, initial: bool) -> Result<()> {
         let tmp = sidecar(self.path, &format!(".{}.tmp", std::process::id()));
         let body = serde_json::to_vec(state)?;
         let mut out = fs::File::create_new(&tmp)?;
@@ -351,7 +356,7 @@ impl<'a> Checkpoint<'a> {
             out.write_all(&body)?;
             out.sync_all()?;
             drop(out);
-            if state.generation == 1 {
+            if initial {
                 fs::hard_link(&tmp, self.path)?;
                 fs::remove_file(&tmp)?;
             } else {

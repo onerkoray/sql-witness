@@ -1,6 +1,6 @@
 [package]
 name = "sql-witness"
-version = "0.17.0-dev.1"
+version = "0.17.0-dev.2"
 edition = "2024"
 rust-version = "1.89"
 publish = false
@@ -26,6 +26,7 @@ rusqlite = { version = "0.43", features = ["backup", "hooks", "extra_check", "co
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlparser = { version = "=0.53.0", default-features = false, features = ["std"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider"] }
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -78,7 +78,9 @@ enum Command {
     /// Bağlı SQLite sorgularında artımlı izleme veya tek kayıt etki analizi
     Track(audit::track::Options),
     /// PostgreSQL günlüğü veya WAL ile sorguları izle, sürekli takip için --watch kullan
-    PgTrack(audit::track::journal::Options),
+    PgTrack(Box<audit::track::journal::Options>),
+    /// Birden fazla PostgreSQL veritabanını tek yerel panelde izle
+    PgMonitor(audit::track::journal::watch::Fleet),
     /// PostgreSQL üzerinde iki sorguyu tek salt okunur anlık görüntüde çalıştır
     Postgres(pg::Options),
     /// Hücre farkı, kaynak kaydı etkisi ve sınırlı veri araması (JSON)
@@ -243,7 +245,11 @@ fn evaluate(args: &Args) -> Result<Report> {
         "--ordered yalnızca --probe içermeyen check ile kullanılabilir"
     );
     let (db, before, after) = match &args.command {
-        Command::PgTrack(_) | Command::Track(_) | Command::Audit(_) | Command::Postgres(_) => {
+        Command::PgMonitor(_)
+        | Command::PgTrack(_)
+        | Command::Track(_)
+        | Command::Audit(_)
+        | Command::Postgres(_) => {
             unreachable!()
         }
         Command::Replay { input } => {
@@ -315,6 +321,9 @@ fn evaluate(args: &Args) -> Result<Report> {
     Ok(report)
 }
 fn run(args: Args) -> Result<ExitCode> {
+    if let Command::PgMonitor(o) = &args.command {
+        return audit::track::journal::watch::monitor(&args, o);
+    }
     if let Command::PgTrack(o) = &args.command {
         return audit::track::journal::run(&args, o);
     }
