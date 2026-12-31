@@ -1,6 +1,6 @@
 {
   "pg": {
-    "engine": "sql-witness 0.16.0",
+    "engine": "sql-witness 0.17.0",
     "server": "PostgreSQL 19.0",
     "scope": "local_synthetic",
     "pool": 2000000,
@@ -16,12 +16,12 @@
     "serial_parallel_equal": true,
     "source_aggregates_unchanged": true,
     "elapsed_ms": {
-      "1": 49421.52,
-      "4": 32069.44
+      "1": 55493.89,
+      "4": 31909.21
     }
   },
   "journal": {
-    "engine": "sql-witness 0.16.0",
+    "engine": "sql-witness 0.17.0",
     "server": "PostgreSQL 19.0",
     "scope": "local_synthetic",
     "orders": 2000000,
@@ -114,7 +114,7 @@
         "removed_queries": 0,
         "reused": 0,
         "schema_version": 1,
-        "elapsed_ms": 818.01
+        "elapsed_ms": 949.12
       },
       "unchanged": {
         "affected": 0,
@@ -204,7 +204,7 @@
         "removed_queries": 0,
         "reused": 4,
         "schema_version": 1,
-        "elapsed_ms": 87.07
+        "elapsed_ms": 99.21
       },
       "update": {
         "affected": 3,
@@ -323,7 +323,7 @@
         "removed_queries": 0,
         "reused": 1,
         "schema_version": 1,
-        "elapsed_ms": 700.0
+        "elapsed_ms": 908.75
       },
       "noop": {
         "affected": 0,
@@ -415,7 +415,7 @@
         "removed_queries": 0,
         "reused": 1,
         "schema_version": 1,
-        "elapsed_ms": 675.37
+        "elapsed_ms": 822.08
       },
       "label": {
         "affected": 1,
@@ -516,7 +516,7 @@
         "removed_queries": 0,
         "reused": 3,
         "schema_version": 1,
-        "elapsed_ms": 82.82
+        "elapsed_ms": 105.02
       }
     },
     "gap_rejected": true,
@@ -528,7 +528,7 @@
   },
   "sqlite": [
     {
-      "engine": "sql-witness 0.16.0",
+      "engine": "sql-witness 0.17.0",
       "scope": "local_synthetic",
       "database": "SQLite",
       "pool": 2000000,
@@ -553,19 +553,19 @@
       "source_unchanged": true,
       "elapsed_ms": {
         "1": [
-          137047.69
+          158385.18
         ],
         "4": [
-          49892.19
+          54571.78
         ]
       },
       "median_ms": {
-        "1": 137047.69,
-        "4": 49892.19
+        "1": 158385.18,
+        "4": 54571.78
       }
     },
     {
-      "engine": "sql-witness 0.16.0",
+      "engine": "sql-witness 0.17.0",
       "scope": "local_synthetic",
       "database": "SQLite",
       "pool": 4194304,
@@ -590,46 +590,46 @@
       "source_unchanged": true,
       "elapsed_ms": {
         "1": [
-          278068.98
+          257205.42
         ],
         "4": [
-          102941.44
+          105897.08
         ]
       },
       "median_ms": {
-        "1": 278068.98,
-        "4": 102941.44
+        "1": 257205.42,
+        "4": 105897.08
       }
     }
   ],
   "sqliteTrack": {
-    "engine": "sql-witness 0.16.0",
+    "engine": "sql-witness 0.17.0",
     "scope": "local_synthetic",
     "database": "SQLite",
     "sales_rows": 2000000,
     "baseline": {
-      "elapsed_ms": 5198.69,
+      "elapsed_ms": 9972.79,
       "executed": 4,
       "reused": 0,
       "affected": 0,
       "changed_cells": 0
     },
     "unchanged": {
-      "elapsed_ms": 539.49,
+      "elapsed_ms": 664.78,
       "executed": 0,
       "reused": 4,
       "affected": 0,
       "changed_cells": 0
     },
     "one_update": {
-      "elapsed_ms": 5334.46,
+      "elapsed_ms": 12682.63,
       "executed": 3,
       "reused": 1,
       "affected": 3,
       "changed_cells": 3
     },
     "one_exclusion": {
-      "elapsed_ms": 9880.23,
+      "elapsed_ms": 11042.29,
       "executed": 3,
       "reused": 0,
       "affected": 3,
@@ -638,7 +638,7 @@
     "checkpoint_bytes": 14884
   },
   "wal": {
-    "engine": "sql-witness 0.16.0",
+    "engine": "sql-witness 0.17.0",
     "server": "PostgreSQL 19.0",
     "scope": "local_synthetic",
     "writers": 8,
@@ -648,8 +648,8 @@
     "events": 64000,
     "rollbacks": 8,
     "polls": 4,
-    "elapsed_ms": 7686.75,
-    "events_per_second": 8326.01,
+    "elapsed_ms": 7233.02,
+    "events_per_second": 8848.31,
     "full_refresh_equal": true,
     "replay_events": 0,
     "failed_read_preserved": true,

@@ -53,7 +53,7 @@ def exercise(admin, base, auth, folder, ui):
             try:
                 data = messages.get(timeout=10)
             except Empty as error:
-                raise AssertionError(("No watch output",admin("SELECT pg_current_wal_insert_lsn(),pg_current_wal_flush_lsn(),state,wait_event,left(query,120) FROM pg_stat_activity WHERE application_name='sql-witness'"))) from error
+                raise AssertionError(("No watch output",admin("SELECT pg_current_wal_insert_lsn(),pg_current_wal_flush_lsn(),(SELECT confirmed_flush_lsn FROM pg_replication_slots WHERE slot_name='sw_test'),state,wait_event,left(query,120) FROM pg_stat_activity WHERE application_name='sql-witness'"))) from error
             if data is None:
                 raise AssertionError(proc.stderr.read()[-600:])
             if data["kind"] == kind:
@@ -125,7 +125,14 @@ def exercise(admin, base, auth, folder, ui):
             part = receive("impact")
             burst += part["events"]
         assert burst == 6400
-        receive("idle")
+        quiet = receive("idle")
+        assert isinstance(quiet["wal_deferred"], bool)
+        if quiet["wal_deferred"]:
+            confirmed = position()
+            # PostgreSQL versions differ in how they pad hexadecimal LSNs.
+            def lsn(raw):
+                return tuple(int(x,16) for x in raw.split("/"))
+            assert lsn(quiet["cursor"]) == lsn(confirmed), (quiet["cursor"],confirmed)
         live = snapshot()
         assert live["totals"]["events"] == 6406 and live["totals"]["transactions"] == 53
         assert live["last_change"]["alert"]
@@ -182,4 +189,4 @@ def exercise(admin, base, auth, folder, ui):
     return dict(scope="local_synthetic", interval_ms=150, observed_commit_and_poll_ms=latency,
                 elapsed_ms=round((monotonic()-start)*1000,2), burst_events=burst, burst_transactions=50,
                 retry_recovered=True, checkpoint_lock=True, notification_recovered=True,
-                no_duplicate_replay=True, counts_only=True, dashboard_http=True, chrome=ui)
+                no_duplicate_replay=True, deferred_poll=quiet["wal_deferred"], counts_only=True, dashboard_http=True, chrome=ui)

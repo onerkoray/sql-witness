@@ -1,6 +1,6 @@
 # SQL Witness · 1.0 yol haritası
 
-0.16.0 kararlı sürüm · Windows x64 ve kaynak kodu
+0.17.0 kararlı sürüm · Windows x64 ve kaynak kodu
 
 **Ürün kararı** — İlk kullanıcı, bir SQL raporunun eski ve yeni sürümünü inceleyen geliştirici. Ürün, aynı toplamı veren iki sorgu arasında değişen kayıtları gösterecek. Mümkünse sonucu ayıran tek hücrelik bir değişikliği tekrar çalıştırarak doğrulayacak.
 
@@ -65,9 +65,10 @@ Kontrol grubu, aynı sorguları GROUP BY ile sayıp trueup ile inceleyen ekipten
 - SQLite içerik özetleri, PostgreSQL tetikleyici günlüğü ve ayrı bir pgoutput yuvası üzerinden değişen tabloları izle. [Kurulum ve sınırlamalar](IZLEME.md).
 - [Yazma deneyi](wal-validation.json) tamamlanan işlemleri, geri almayı, çakışan güncellemeleri ve tam hesaplama eşitliğini denetler. Canlı trafik ve uzun süreli disk kullanımı pilotta ayrıca ölçülmelidir.
 
-## Sürekli izleme · 0.17.0 geliştirme dalı
+## Sürekli izleme · 0.17.0
 
 - [Canlı takip](CANLI-IZLEME.md) iki kalıcı PostgreSQL bağlantısı ile çalışır. Bağlantı kopması ve bildirim hatalarından dönüş yerel test kapsamındadır.
+- Kalıcı geçmiş, zaman aralığı analizi, koşullu alarmlar, webhook kuyruğu ve Prometheus metrikleri [yerel yük deneyi](soak-validation.json) ve [çoklu izleme testiyle](fleet-validation.json) doğrulanır.
 - Uzun süreli yükte disk büyümesi, sorguların çalışma süresi ve kuyrukların birikmesi üretim pilotunda ölçülmelidir.
 
 ## Faz 8 · Yayın denetimi

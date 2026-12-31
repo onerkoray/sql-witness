@@ -2018,3 +2018,63 @@ fn wide_scan_fails_closed_on_unsupported_pools() {
         assert!(out.stdout.is_empty());
     }
 }
+
+#[test]
+fn monitoring_subcommands_have_valid_argument_groups() {
+    for command in ["pg-track", "pg-monitor", "pg-history"] {
+        let help = cli().args([command, "--help"]).output().unwrap();
+        assert!(
+            help.status.success(),
+            "{command}: {}",
+            String::from_utf8_lossy(&help.stderr)
+        );
+    }
+}
+
+#[test]
+fn history_is_half_open_sparse_and_read_only() {
+    let path = std::env::temp_dir().join(format!(
+        "sw-history-{}-{}.sqlite",
+        std::process::id(),
+        rand::random::<u64>()
+    ));
+    let summary = |start: &str, stop: &str, step: &str| {
+        cli()
+            .args(["pg-history", "--history"])
+            .arg(&path)
+            .args(["--from-ms", start, "--to-ms", stop, "--bucket-ms", step])
+            .output()
+            .unwrap()
+    };
+    assert!(!summary("1", "5", "1").status.success());
+    assert!(!path.exists());
+    {
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch("PRAGMA application_id=0x53575131; CREATE TABLE measurements(time_ms INTEGER,kind TEXT,report TEXT)").unwrap();
+        for (t, v) in [(99, 900), (100, 2), (105, 5), (130, 20), (140, 500)] {
+            let r = serde_json::json!({"events":v,"transactions":1,"changed_cells":1,"poll_ms":v,"wal_distance_bytes":v*2});
+            db.execute(
+                "INSERT INTO measurements VALUES(?1,'impact',?2)",
+                rusqlite::params![t, r.to_string()],
+            )
+            .unwrap();
+        }
+    }
+    let before = fs::read(&path).unwrap();
+    let report: Value = serde_json::from_slice(&summary("100", "140", "10").stdout).unwrap();
+    assert_eq!(report["totals"]["events"], 27);
+    assert_eq!(report["totals"]["samples"], 3);
+    assert_eq!(report["totals"]["alerts"], 3);
+    assert_eq!(report["totals"]["avg_poll_ms"], 9.0);
+    assert_eq!(report["totals"]["max_wal_bytes"], 40);
+    assert_eq!(report["buckets"].as_array().unwrap().len(), 2);
+    assert_eq!(report["buckets"][1]["time_ms"], 130);
+    let empty: Value = serde_json::from_slice(&summary("110", "120", "5").stdout).unwrap();
+    assert_eq!(empty["totals"]["samples"], 0);
+    assert!(empty["totals"]["avg_poll_ms"].is_null());
+    for (from, to, step) in [("0", "241", "1"), ("5", "2", "2"), ("0", "1", "0")] {
+        assert_eq!(summary(from, to, step).status.code(), Some(2));
+    }
+    assert_eq!(fs::read(&path).unwrap(), before);
+    fs::remove_file(path).unwrap();
+}

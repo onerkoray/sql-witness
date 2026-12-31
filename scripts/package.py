@@ -152,6 +152,25 @@ for src, dest in reports+[("scale-sqlite.json","scale-sqlite.json"), ("scale-pos
         raise SystemExit(f"Stale site asset {dest}")
 common = ["LICENSE", "SQL-Witness-Tree.html", "SQL-Witness-Tree-Postgres.html", "load-sqlite.json", "load-postgres.json", "PERFORMANS.md", "SQL-Witness-Stages-Postgres.html", "stages-validation.json", "SQL-Witness-Postgres.html", "SQL-Witness-Focus.html", "focus-validation.json", "SQL-Witness-Window.html", "SQL-Witness-Lineage.html", "VERI-KOKENI.md", "lineage-validation.json", "POSTGRESQL.md", "postgres-validation.json", "SQL-Witness-Audit.html", "AUDIT.md", "benchmark.json", "KARSILASTIRMA.md", "README.md", "FAZLAR.md", "validation.json", "SQL-Witness-Demo.html", "examples"]
 common.extend([f"SURUM-{version}.md","wal-validation.json","web/impact-validation.json","IZLEME.md","tracking-validation.json","NEDENSELLIK.md","scale-sqlite.json", "scale-postgres.json"])
+common.extend(["CANLI-IZLEME.md","SQL-Witness-Watch.html","fleet-validation.json",
+               "watch-validation.json","soak-validation.json","history-validation.json"])
+daily=json.loads((root/"history-validation.json").read_text(encoding="utf8"))
+if (daily["engine"]!=engine or daily["samples"]!=86400 or daily["buckets"]!=24 or not daily["independent_sums_equal"]):
+    raise SystemExit("Incomplete historical range validation")
+soak=json.loads((root/"soak-validation.json").read_text(encoding="utf8"))
+if (soak["engine"]!=engine or soak.get("executable_sha256")!=hashlib.sha256(exe.read_bytes()).hexdigest()
+        or soak["duration_s"]<900 or soak["writers"]!=8 or soak["events"]!=16*soak["commits"]
+        or soak["events"]<=0 or soak["replay_events"] or not soak["history_equal"] or not soak["full_refresh_equal"]
+        or soak["forced_disconnects"]!=3 or soak["scrapes"]<1 or not 0<soak["alerts"]<soak["polls"]):
+    raise SystemExit("Incomplete endurance test")
+for file,keys in [("fleet",["metrics","alarm_restart","history_range","retry_after_restart","isolated_failure"]),
+                  ("watch",["retry_recovered","no_duplicate_replay","notification_recovered","counts_only"])]:
+    rows=json.loads((root/f"{file}-validation.json").read_text(encoding="utf8"))
+    if file=="watch":
+        rows=rows["watch"]
+    if ({r["server"] for r in rows}!={r["server"] for r in pg}
+            or any(r["engine"]!=engine or any(not r.get(k) for k in keys) for r in rows)):
+        raise SystemExit(f"Missing {file} validation")
 common.extend(src for src,_ in reports)
 source = [item for item in common if not item.startswith("web/")] + ["vercel.json", ".vercelignore", ".gitattributes", "src", "tests", ".github", "scripts", ".gitignore", "web", "Cargo.lock", "Cargo.toml",
                    "build-windows.ps1", "verify.py", "benchmark.py", "katkilar.py", "test_katkilar.py", "package.json", "package-lock.json"]

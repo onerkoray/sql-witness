@@ -1,5 +1,5 @@
 {
-  "engine": "sql-witness 0.16.0",
+  "engine": "sql-witness 0.17.0",
   "source_rows": 100003,
   "scoped_output_rows": 1,
   "prioritized": 3,

@@ -40,7 +40,7 @@ pub struct Options {
     #[arg(long, requires = "wal_slot")]
     ack_wal: bool,
     #[command(flatten)]
-    live: watch::Options,
+    live: watch::WatchOptions,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -323,6 +323,7 @@ impl Session {
         let manifest = serde_json::from_slice(manifest)?;
         let client = &mut self.reader;
         let mut lag_bytes = None;
+        let mut deferred = false;
         let mut tx = client
             .build_transaction()
             .isolation_level(IsolationLevel::RepeatableRead)
@@ -339,6 +340,7 @@ impl Session {
                 self.decoder.as_mut().context("WAL bağlantısı gerekli")?,
             )?;
             lag_bytes = Some(batch.lag_bytes);
+            deferred = batch.deferred;
             ack = batch.ack;
             (batch.head, batch.events, batch.changed)
         } else {
@@ -414,6 +416,7 @@ impl Session {
         tx.rollback()?;
         let mut result = run.finish(args, summary)?;
         if o.live.watch {
+            result.output["wal_deferred"] = serde_json::json!(deferred);
             result.output["wal_distance_bytes"] = serde_json::json!(lag_bytes);
         }
         Ok((result, ack))

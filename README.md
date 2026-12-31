@@ -1,8 +1,8 @@
-# SQL Witness · 0.17.0-dev.2
+# SQL Witness · 0.17.0
 
-**Geliştirme dalı** · [Canlı veri kökeni paneli ve otomatik bildirimler](CANLI-IZLEME.md) için tek veritabanında `pg-track --watch`, birden fazla veritabanında `pg-monitor` kullan. [İki veritabanının ölçümlerini ana sayfada karşılaştır](https://sqlwitness.korayoner.dev/#monitor). Bu özellikler kaynak kodundan derlenir. [Etkileşimli çevrimdışı örneği indir](SQL-Witness-Watch.html). [Yayımlanmış son kararlı sürüm 0.16.0](https://github.com/onerkoray/sql-witness/releases/tag/v0.16.0).
+[**Kararlı sürümü indir**](https://github.com/onerkoray/sql-witness/releases/tag/v0.17.0) · [Sürüm notları](SURUM-0.17.0.md) · [Canlı panel örneği](https://sqlwitness.korayoner.dev/#monitor) · [Çevrimdışı panel](SQL-Witness-Watch.html)
 
-[**0.16.0 kararlı sürüm ve geçiş notları**](SURUM-0.16.0.md)
+PostgreSQL yazmalarının hangi sorguları ve sonuç hücrelerini etkilediğini izle. `pg-track --watch` tek veritabanını, `pg-monitor` 16 kaynağa kadar ayrı WAL bağlantılarını yönetir. `pg-history` ile kalıcı ölçümleri bir zaman aralığında karşılaştır. [Kurulum ve izleme kılavuzu](CANLI-IZLEME.md) alarm kurallarını, webhook teslimini ve Prometheus ayarlarını içerir.
 
 [Artımlı izleme](IZLEME.md) ile değişen tablolara bağlı sorguları yeniden hesapla. PostgreSQL için [WAL](IZLEME.md#wal) veya tetikleyici günlüğü kullanabilirsin. [Sekiz yazıcılı deney](wal-validation.json) ve [milyonluk taramalar](web/impact-validation.json) yerel sentetik verilerle doğrulanır. [Son yayımlanmış sürüm](https://github.com/onerkoray/sql-witness/releases/latest).
 
@@ -220,11 +220,15 @@ Rust ve C derleyicisi bulunan sistemlerde `cargo test --locked` ve `cargo build 
 
 Yayımlanan sürümü kontrol etmek için [canlı yayın testini](https://github.com/onerkoray/sql-witness/actions/workflows/live.yml) çalıştır. Aynı testi Node.js 22 ve Chrome kurulu bir makinede `npm ci --ignore-scripts` ve `node scripts/live-test.mjs` ile başlatabilirsin. Bu test canlı siteyi ve OSS kaydını masaüstü ve mobil genişliklerinde açar. GitHub sürümünden üç arşivi indirir, [SHA-256 listesini](SHA256SUMS.txt) ve her dosyanın özetini denetler. İndirdiği uygulamayı çalıştırmaz.
 
-Windows paketinde imza yoktur. İndirdiğin dosyanın özetini PowerShell’de `Get-FileHash .\SQL-Witness-0.16.0-Windows-x64.zip -Algorithm SHA256` ile hesaplayabilirsin.
+Windows paketinde imza yoktur. İndirdiğin dosyanın özetini PowerShell’de `Get-FileHash .\SQL-Witness-0.17.0-Windows-x64.zip -Algorithm SHA256` ile hesaplayabilirsin.
 
 Kaynak paketinde `python -B benchmark.py target/windows/release/sql-witness.exe` ölçümleri üretir. `python -B verify.py target/windows/release/sql-witness.exe --stress` bağımsız kontrolleri çalıştırır. Python 3.10+ gerekir. `--atlas` yerel weather.sqlite dosyasını, `--pg-bin` PostgreSQL kurulumunun bin klasörünü alır. İkincisi geçici bir dizinde yeni bir küme oluşturur, sunucuyu tek kullanıcı kipinde ağ dinleyicisi olmadan çalıştırır, ardından geçici dosyaları temizler. Var olan PostgreSQL kümesine bağlanmaz.
 
 `web/index.html` ana sayfası İngilizce açılır. TR düğmesiyle Türkçeye geçilir. Demo cihazda sql.js çalıştırır. HTML raporu Rust aracının çıktısıdır. Ortak site kiti ve yazı tipleri için lisans dosyaları `web` içinde yer alır. SQL Witness kaynak kodu [MIT](LICENSE) lisanslıdır. Site kiti, logolar, üçüncü taraf bağımlılıklar, yazı tipleri ve dış veri kaynakları kendi koşullarına tabidir.
+
+Sürekli izleme ve web paneli denemelerini yeniden üretmek için [yerel doğrulama adımlarını](CANLI-IZLEME.md#yerel-doğrulama) izle.
+
+Paketleme aşamasında `scripts/package.py`, Windows uygulamasının SHA-256 özetini 15 dakikalık deneyin `soak-validation.json` raporundaki `executable_sha256` alanıyla karşılaştırır. Yeniden derlediğinde deneyi tekrarla.
 
 Yeni bir sürümde ara sorgu örneğini kaynak paketinden üretmek için `python -B scripts/build-lineage.py target/windows/release/sql-witness.exe` çalıştır.
 

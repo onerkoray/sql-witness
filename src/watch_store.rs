@@ -3,7 +3,7 @@ use super::{Context, Duration, Json, Path, PgOptions, Result, ensure, hash, json
 use rusqlite::{Connection, OptionalExtension, params};
 use std::sync::mpsc::{self, SyncSender, TrySendError};
 
-const STORE_ID: i64 = 0x53575131;
+pub(super) const STORE_ID: i64 = 0x53575131;
 struct Hook {
     url: String,
     key: String,
@@ -112,12 +112,20 @@ pub(super) struct Store {
     endpoint: Option<String>,
     worker: Option<Worker>,
     owner: String,
+    rules: Option<super::rules::Rules>,
+    next: Json,
 }
 impl Store {
     pub(super) fn open(o: &PgOptions, private: bool) -> Result<Option<Self>> {
         let Some(path) = &o.live.history else {
             return Ok(None);
         };
+        let rules = o
+            .live
+            .rules
+            .as_deref()
+            .map(super::rules::Rules::load)
+            .transpose()?;
         let hook = o
             .live
             .webhook_env
@@ -179,6 +187,8 @@ impl Store {
             )? == 0,
             "Bekleyen bildirimler için önceki webhook hedefi gerekli"
         );
+        tx.execute_batch("CREATE INDEX IF NOT EXISTS history_time ON measurements(time_ms);
+            CREATE TABLE IF NOT EXISTS alarm_state (id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL);")?;
         tx.commit()?;
         let worker = hook.map(|h| h.worker(path)).transpose()?;
         Ok(Some(Self {
@@ -187,16 +197,37 @@ impl Store {
             endpoint,
             worker,
             owner,
+            rules,
+            next: Json::Null,
         }))
     }
+    pub(super) fn decide(&mut self, report: &mut Json) -> Result<()> {
+        if let Some(rules) = &self.rules {
+            let state: Option<String> = self
+                .db
+                .query_row("SELECT state FROM alarm_state WHERE id=1", [], |r| r.get(0))
+                .optional()?;
+            let previous = state
+                .map(|s| serde_json::from_str(&s))
+                .transpose()?
+                .unwrap_or(Json::Null);
+            if report["wal_deferred"] == true {
+                self.next = previous;
+            } else {
+                self.next = rules.apply(report, previous)?;
+            }
+        }
+        Ok(())
+    }
     pub(super) fn envelope(&self, report: &Json) -> Json {
-        json!({"owner":self.owner,"endpoint":self.endpoint,"report":report})
+        json!({"owner":self.owner,"endpoint":self.endpoint,"report":report,"progress":self.next})
     }
     pub(super) fn replay(&mut self, pending: &Json) -> Result<()> {
         ensure!(
             pending["owner"] == self.owner && pending["endpoint"] == json!(self.endpoint),
             "Bekleyen ölçümün kaynağı veya webhook hedefi farklı"
         );
+        self.next = pending["progress"].clone();
         self.record(&pending["report"])
     }
     pub(super) fn record(&mut self, report: &Json) -> Result<()> {
@@ -210,12 +241,21 @@ impl Store {
             params![id,report["time_ms"].as_i64(),report["kind"].as_str(),encoded],
         )?;
         if added == 1 {
+            if !self.next.is_null() {
+                tx.execute(
+                    "INSERT OR REPLACE INTO alarm_state VALUES(1,?1)",
+                    [self.next.to_string()],
+                )?;
+            } else {
+                tx.execute("DELETE FROM alarm_state", [])?;
+            }
             if let Some(endpoint) = &self.endpoint
                 && report["alert"] == true
             {
                 let mut body = json!({"id":id,"type":"sql-witness.impact","schema_version":1});
                 for key in [
                     "source",
+                    "alarms",
                     "time_ms",
                     "generation",
                     "events",
@@ -238,6 +278,7 @@ impl Store {
             )?;
         }
         tx.commit()?;
+        self.next = Json::Null;
         if let Some(worker) = &self.worker
             && let Some(send) = &worker.send
         {

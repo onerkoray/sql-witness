@@ -49,6 +49,7 @@ jobs:
           python3 -B scripts/screen_test.py "$exe"
           python3 -B scripts/parallel_test.py "$exe"
           python3 -B scripts/track_test.py "$exe"
+          python3 -B scripts/history_test.py "$exe"
           python3 -B scripts/track_scale.py "$exe" --size 8192
       - name: Check interactive lineage and redaction in Chrome
         if: runner.os == 'Linux'
@@ -69,5 +70,6 @@ jobs:
           done
           python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --watch-ui
           python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --fleet-test
+          python3 -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(dirname "$(command -v psql)")" --docker 19 --soak-seconds 30
           node scripts/build-watch.mjs target/watch-preview.html --fleet
           node scripts/fleet-test.mjs --offline target/watch-preview.html

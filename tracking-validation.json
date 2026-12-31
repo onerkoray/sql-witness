@@ -4,7 +4,7 @@
   "repeats": 1,
   "screening": [
     {
-      "engine": "sql-witness 0.16.0",
+      "engine": "sql-witness 0.17.0",
       "scope": "local_synthetic",
       "database": "SQLite",
       "pool": 2000000,
@@ -29,19 +29,19 @@
       "source_unchanged": true,
       "elapsed_ms": {
         "1": [
-          137047.69
+          158385.18
         ],
         "4": [
-          49892.19
+          54571.78
         ]
       },
       "median_ms": {
-        "1": 137047.69,
-        "4": 49892.19
+        "1": 158385.18,
+        "4": 54571.78
       }
     },
     {
-      "engine": "sql-witness 0.16.0",
+      "engine": "sql-witness 0.17.0",
       "scope": "local_synthetic",
       "database": "SQLite",
       "pool": 4194304,
@@ -66,46 +66,46 @@
       "source_unchanged": true,
       "elapsed_ms": {
         "1": [
-          278068.98
+          257205.42
         ],
         "4": [
-          102941.44
+          105897.08
         ]
       },
       "median_ms": {
-        "1": 278068.98,
-        "4": 102941.44
+        "1": 257205.42,
+        "4": 105897.08
       }
     }
   ],
   "incremental": {
-    "engine": "sql-witness 0.16.0",
+    "engine": "sql-witness 0.17.0",
     "scope": "local_synthetic",
     "database": "SQLite",
     "sales_rows": 2000000,
     "baseline": {
-      "elapsed_ms": 5198.69,
+      "elapsed_ms": 9972.79,
       "executed": 4,
       "reused": 0,
       "affected": 0,
       "changed_cells": 0
     },
     "unchanged": {
-      "elapsed_ms": 539.49,
+      "elapsed_ms": 664.78,
       "executed": 0,
       "reused": 4,
       "affected": 0,
       "changed_cells": 0
     },
     "one_update": {
-      "elapsed_ms": 5334.46,
+      "elapsed_ms": 12682.63,
       "executed": 3,
       "reused": 1,
       "affected": 3,
       "changed_cells": 3
     },
     "one_exclusion": {
-      "elapsed_ms": 9880.23,
+      "elapsed_ms": 11042.29,
       "executed": 3,
       "reused": 0,
       "affected": 3,

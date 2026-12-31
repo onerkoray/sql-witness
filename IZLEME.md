@@ -1,6 +1,6 @@
 # Artımlı veri kökeni ve sorgular arası etki
 
-SQL Witness 0.16.0 · SQLite ve PostgreSQL · [Örnek sorgular](examples/track.json) · [Yerel ölçümler](tracking-validation.json)
+SQL Witness 0.17.0 · SQLite ve PostgreSQL · [Örnek sorgular](examples/track.json) · [Yerel ölçümler](tracking-validation.json)
 
 Bir siparişin tutarı değiştiğinde hangi raporların yeniden hesaplanması gerekir? Hangi sonuçlar gerçekten değişir? `track` bu iki soruyu ayrı cevaplar. Bir sorgunun bir tabloya bağlı olması, her kaydın sonuç üzerinde etkisi olduğunu göstermez.
 
@@ -70,12 +70,12 @@ Grup deneyleri etkileşimleri kaçırabilir. En küçük küme iddiası, yalnız
 
 | SQLite adayı | Tek işçi | Dört işçi | Bilinen üç kayıt |
 | ---: | ---: | ---: | --- |
-| 2.000.000 | 137,05 sn | 49,89 sn | 400000, 1000001, 1999997 |
-| 4.194.304 | 278,07 sn | 102,94 sn | 838860, 2097153, 4194301 |
+| 2.000.000 | 158,39 sn | 54,57 sn | 400000, 1000001, 1999997 |
+| 4.194.304 | 257,21 sn | 105,90 sn | 838860, 2097153, 4194301 |
 
 Her iki deneyde de 127 grup deneyiyle 10 aday seçildi. 175 alt küme incelendi ve üçlü çözüm yeniden oynatılarak doğrulandı. 256 örnek sıralama için ayrıca 620 alt küme ölçüldü.
 
-İki milyon satışın ilk ölçümü 5,20 saniye, veri değişmeden tekrar kontrolü 0,54 saniye sürdü. Tek satış değiştiğinde üç sorgu yeniden hesaplandı, bir sorgu önceki sonucu kullandı. Toplam üç veri hücresi değişti.
+İki milyon satışın ilk ölçümü 9,97 saniye, veri değişmeden tekrar kontrolü 0,66 saniye sürdü. Tek satış değiştiğinde üç sorgu yeniden hesaplandı, bir sorgu önceki sonucu kullandı. Toplam üç veri hücresi değişti.
 
 ## Yeniden üretim
 
@@ -116,7 +116,7 @@ target/release/sql-witness pg-track --host localhost --database demo --user witn
 
 ### WAL
 
-[0.17.0 geliştirme dalındaki canlı takip kılavuzu](CANLI-IZLEME.md) sürekli WAL okumasını, yerel paneli ve bildirim teslimini açıklar.
+[0.17.0 canlı takip kılavuzu](CANLI-IZLEME.md) sürekli WAL okumasını, yerel paneli ve bildirim teslimini açıklar.
 
 Bu yol tablolara tetikleyici eklemeden PostgreSQL'in mantıksal değişiklik akışını belirli aralıklarla okur. Her `pg-track` çağrısı bir ölçümdür. Sonuç, seçilen sorguların iki ölçüm arasındaki net farkıdır. Arada değişip eski haline dönen bir hücre için olay sayısı artabilir ve hücre farkı sıfır kalabilir.
 
@@ -147,9 +147,9 @@ python -B scripts/postgres_test.py target/release/sql-witness --pg-bin "$(pg_con
 
 Tek bir normal tablo ve tek tamsayı birincil anahtarla `postgres --candidate-pool` üst sınırı 4.194.304'tür. Birden çok tablo veya bileşik anahtar için genel yol 262.144 adayla sınırlıdır. Adaylar akış halinde okunur. Ardışık anahtarlar bağlı aralıklarla, diğerleri bağlı bir tamsayı dizisiyle dışlanır. İşçiler aynı dışa aktarılmış anlık görüntüyü kullanır. Kaynak veritabanında deneme amacıyla DELETE yapılmaz. Bellek tüketimi aday sayısıyla artar.
 
-[Ölçümler](web/impact-validation.json) PostgreSQL 19.0 üzerinde iki milyon sentetik aday için tek işçiyle 49,42 saniye ve dört işçiyle 32,07 saniye gösterir. İki çalıştırma 143 grup deneyiyle altı kayıt seçti. 41 alt küme değerlendirildi. Seçilen altı kayıt içinde 400000, 1000001 ve 1999997 birlikte farkı kapattı. Seri ve paralel JSON sonuçları işçi sayısı dışında aynıydı. Deneyin bütçesi SQLite testinden farklıdır.
+[Ölçümler](web/impact-validation.json) PostgreSQL 19.0 üzerinde iki milyon sentetik aday için tek işçiyle 55,49 saniye ve dört işçiyle 31,91 saniye gösterir. İki çalıştırma 143 grup deneyiyle altı kayıt seçti. 41 alt küme değerlendirildi. Seçilen altı kayıt içinde 400000, 1000001 ve 1999997 birlikte farkı kapattı. Seri ve paralel JSON sonuçları işçi sayısı dışında aynıydı. Deneyin bütçesi SQLite testinden farklıdır.
 
-İki milyon siparişli ayrı günlük deneyinde ilk ölçüm 818 ms, olay yokken yeniden kontrol 87 ms, tek tutar güncellemesi 700 ms sürdü. Bunlar Windows üzerindeki tek koşuluk yerel sürelerdir. Eşzamanlı WAL deneyi ayrı ölçüldü.
+İki milyon siparişli ayrı günlük deneyinde ilk ölçüm 949 ms, olay yokken yeniden kontrol 99 ms, tek tutar güncellemesi 909 ms sürdü. Bunlar Windows üzerindeki tek koşuluk yerel sürelerdir. Eşzamanlı WAL deneyi ayrı ölçüldü.
 
 PostgreSQL araçları, OpenSSL ve Python 3.10+ ile aşağıdaki komutlar geçici bir yerel küme kurar. `initdb` çalıştırabilen, yönetici olmayan bir kullanıcı gerekir.
 

@@ -292,3 +292,11 @@ aside{border-left:1px solid var(--kd-line);background:var(--kd-panel);display:fl
  #monitor-play{padding:0 6px;min-width:60px}
  #monitor .trace-bottom{gap:4px}
 }
+
+.monitor-rule{display:flex;align-items:center;justify-content:space-between;gap:16px 32px;flex-wrap:wrap;padding:16px 22px;border-top:1px solid var(--kd-line);font-size:13px}
+.monitor-rule label{width:min(100%,310px);color:var(--muted)}
+.monitor-rule input{display:block;width:100%;accent-color:var(--kd-accent);margin:7px 0 0;cursor:pointer}
+.monitor-rule output{float:right;color:var(--kd-accent);font:600 14px var(--kd-mono)}
+.monitor-rule p{margin:3px 0 0;color:var(--muted)}
+#monitor-bars .fires span:after{content:"";position:absolute;top:5px;left:calc(100% + 3px);width:5px;height:5px;background:var(--gold);border-radius:50%}
+@media(max-width:800px){.monitor-rule{padding:14px}}

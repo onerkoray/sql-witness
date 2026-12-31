@@ -1,6 +1,6 @@
 [
   {
-    "engine": "sql-witness 0.16.0",
+    "engine": "sql-witness 0.17.0",
     "server": "PostgreSQL 19.0",
     "tls_verified": true,
     "untrusted_ca_rejected": true,
@@ -22,12 +22,14 @@
       "server": "PostgreSQL 19.0",
       "scope": "local_synthetic",
       "writers": 2,
+      "late_commit_checked": false,
+      "hot_key_commits": 0,
       "commits": 20,
       "events": 80,
       "rollbacks": 2,
       "polls": 2,
-      "elapsed_ms": 411.25,
-      "events_per_second": 194.53,
+      "elapsed_ms": 11378.8,
+      "events_per_second": 7.03,
       "full_refresh_equal": true,
       "replay_events": 0,
       "failed_read_preserved": true,
@@ -35,7 +37,7 @@
       "incomplete_publication_rejected": true
     },
     "journal": {
-      "engine": "sql-witness 0.16.0",
+      "engine": "sql-witness 0.17.0",
       "server": "PostgreSQL 19.0",
       "scope": "local_synthetic",
       "orders": 3,
@@ -128,7 +130,7 @@
           "removed_queries": 0,
           "reused": 0,
           "schema_version": 1,
-          "elapsed_ms": 172.5
+          "elapsed_ms": 228.16
         },
         "unchanged": {
           "affected": 0,
@@ -218,7 +220,7 @@
           "removed_queries": 0,
           "reused": 4,
           "schema_version": 1,
-          "elapsed_ms": 174.46
+          "elapsed_ms": 90.68
         },
         "update": {
           "affected": 3,
@@ -337,7 +339,7 @@
           "removed_queries": 0,
           "reused": 1,
           "schema_version": 1,
-          "elapsed_ms": 101.67
+          "elapsed_ms": 77.82
         },
         "noop": {
           "affected": 0,
@@ -429,7 +431,7 @@
           "removed_queries": 0,
           "reused": 1,
           "schema_version": 1,
-          "elapsed_ms": 94.15
+          "elapsed_ms": 88.7
         },
         "label": {
           "affected": 1,
@@ -530,7 +532,7 @@
           "removed_queries": 0,
           "reused": 3,
           "schema_version": 1,
-          "elapsed_ms": 91.12
+          "elapsed_ms": 113.26
         }
       },
       "gap_rejected": true,
@@ -592,7 +594,7 @@
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 4125.0
+      "elapsed_ms": 4525.36
     },
     "parallel_snapshot_equal": true,
     "stage_rows": 10005,
@@ -606,7 +608,7 @@
     "empty_type_check": true,
     "partial_output_rejected": true,
     "wal_load": {
-      "engine": "sql-witness 0.16.0",
+      "engine": "sql-witness 0.17.0",
       "server": "PostgreSQL 19.0",
       "scope": "local_synthetic",
       "writers": 8,
@@ -616,8 +618,8 @@
       "events": 64000,
       "rollbacks": 8,
       "polls": 4,
-      "elapsed_ms": 7686.75,
-      "events_per_second": 8326.01,
+      "elapsed_ms": 7233.02,
+      "events_per_second": 8848.31,
       "full_refresh_equal": true,
       "replay_events": 0,
       "failed_read_preserved": true,
@@ -626,7 +628,7 @@
     }
   },
   {
-    "engine": "sql-witness 0.16.0",
+    "engine": "sql-witness 0.17.0",
     "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
     "tls_verified": true,
     "untrusted_ca_rejected": true,
@@ -648,12 +650,14 @@
       "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
       "scope": "local_synthetic",
       "writers": 2,
+      "late_commit_checked": false,
+      "hot_key_commits": 0,
       "commits": 20,
       "events": 80,
       "rollbacks": 2,
       "polls": 3,
-      "elapsed_ms": 354.19,
-      "events_per_second": 225.87,
+      "elapsed_ms": 366.93,
+      "events_per_second": 218.03,
       "full_refresh_equal": true,
       "replay_events": 0,
       "failed_read_preserved": true,
@@ -661,7 +665,7 @@
       "incomplete_publication_rejected": true
     },
     "journal": {
-      "engine": "sql-witness 0.16.0",
+      "engine": "sql-witness 0.17.0",
       "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
       "scope": "local_synthetic",
       "orders": 3,
@@ -754,7 +758,7 @@
           "removed_queries": 0,
           "reused": 0,
           "schema_version": 1,
-          "elapsed_ms": 68.16
+          "elapsed_ms": 68.02
         },
         "unchanged": {
           "affected": 0,
@@ -844,7 +848,7 @@
           "removed_queries": 0,
           "reused": 4,
           "schema_version": 1,
-          "elapsed_ms": 50.09
+          "elapsed_ms": 57.45
         },
         "update": {
           "affected": 3,
@@ -963,7 +967,7 @@
           "removed_queries": 0,
           "reused": 1,
           "schema_version": 1,
-          "elapsed_ms": 74.08
+          "elapsed_ms": 67.54
         },
         "noop": {
           "affected": 0,
@@ -1055,7 +1059,7 @@
           "removed_queries": 0,
           "reused": 1,
           "schema_version": 1,
-          "elapsed_ms": 65.17
+          "elapsed_ms": 73.01
         },
         "label": {
           "affected": 1,
@@ -1156,7 +1160,7 @@
           "removed_queries": 0,
           "reused": 3,
           "schema_version": 1,
-          "elapsed_ms": 52.21
+          "elapsed_ms": 84.9
         }
       },
       "gap_rejected": true,
@@ -1218,7 +1222,7 @@
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 6534.95
+      "elapsed_ms": 6052.27
     },
     "parallel_snapshot_equal": true,
     "stage_rows": 10005,
@@ -1232,7 +1236,7 @@
     "empty_type_check": true,
     "partial_output_rejected": true,
     "wal_load": {
-      "engine": "sql-witness 0.16.0",
+      "engine": "sql-witness 0.17.0",
       "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
       "scope": "local_synthetic",
       "writers": 8,
@@ -1241,9 +1245,9 @@
       "commits": 4000,
       "events": 64000,
       "rollbacks": 8,
-      "polls": 19,
-      "elapsed_ms": 8768.25,
-      "events_per_second": 7299.06,
+      "polls": 18,
+      "elapsed_ms": 8329.84,
+      "events_per_second": 7683.22,
       "full_refresh_equal": true,
       "replay_events": 0,
       "failed_read_preserved": true,
@@ -1252,7 +1256,7 @@
     }
   },
   {
-    "engine": "sql-witness 0.16.0",
+    "engine": "sql-witness 0.17.0",
     "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
     "tls_verified": true,
     "untrusted_ca_rejected": true,
@@ -1274,12 +1278,14 @@
       "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
       "scope": "local_synthetic",
       "writers": 2,
+      "late_commit_checked": false,
+      "hot_key_commits": 0,
       "commits": 20,
       "events": 80,
       "rollbacks": 2,
       "polls": 3,
-      "elapsed_ms": 328.84,
-      "events_per_second": 243.28,
+      "elapsed_ms": 354.71,
+      "events_per_second": 225.53,
       "full_refresh_equal": true,
       "replay_events": 0,
       "failed_read_preserved": true,
@@ -1287,7 +1293,7 @@
       "incomplete_publication_rejected": true
     },
     "journal": {
-      "engine": "sql-witness 0.16.0",
+      "engine": "sql-witness 0.17.0",
       "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
       "scope": "local_synthetic",
       "orders": 3,
@@ -1380,7 +1386,7 @@
           "removed_queries": 0,
           "reused": 0,
           "schema_version": 1,
-          "elapsed_ms": 65.06
+          "elapsed_ms": 75.1
         },
         "unchanged": {
           "affected": 0,
@@ -1470,7 +1476,7 @@
           "removed_queries": 0,
           "reused": 4,
           "schema_version": 1,
-          "elapsed_ms": 63.08
+          "elapsed_ms": 44.94
         },
         "update": {
           "affected": 3,
@@ -1589,7 +1595,7 @@
           "removed_queries": 0,
           "reused": 1,
           "schema_version": 1,
-          "elapsed_ms": 97.68
+          "elapsed_ms": 73.15
         },
         "noop": {
           "affected": 0,
@@ -1681,7 +1687,7 @@
           "removed_queries": 0,
           "reused": 1,
           "schema_version": 1,
-          "elapsed_ms": 70.17
+          "elapsed_ms": 86.64
         },
         "label": {
           "affected": 1,
@@ -1782,7 +1788,7 @@
           "removed_queries": 0,
           "reused": 3,
           "schema_version": 1,
-          "elapsed_ms": 59.99
+          "elapsed_ms": 77.15
         }
       },
       "gap_rejected": true,
@@ -1844,7 +1850,7 @@
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 4447.96
+      "elapsed_ms": 5324.25
     },
     "parallel_snapshot_equal": true,
     "stage_rows": 10005,
@@ -1858,7 +1864,7 @@
     "empty_type_check": true,
     "partial_output_rejected": true,
     "wal_load": {
-      "engine": "sql-witness 0.16.0",
+      "engine": "sql-witness 0.17.0",
       "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
       "scope": "local_synthetic",
       "writers": 8,
@@ -1868,8 +1874,8 @@
       "events": 64000,
       "rollbacks": 8,
       "polls": 19,
-      "elapsed_ms": 8897.18,
-      "events_per_second": 7193.29,
+      "elapsed_ms": 2680.29,
+      "events_per_second": 23878.05,
       "full_refresh_equal": true,
       "replay_events": 0,
       "failed_read_preserved": true,
@@ -1878,7 +1884,7 @@
     }
   },
   {
-    "engine": "sql-witness 0.16.0",
+    "engine": "sql-witness 0.17.0",
     "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
     "tls_verified": true,
     "untrusted_ca_rejected": true,
@@ -1900,12 +1906,14 @@
       "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
       "scope": "local_synthetic",
       "writers": 2,
+      "late_commit_checked": false,
+      "hot_key_commits": 0,
       "commits": 20,
       "events": 80,
       "rollbacks": 2,
       "polls": 3,
-      "elapsed_ms": 13047.07,
-      "events_per_second": 6.13,
+      "elapsed_ms": 314.29,
+      "events_per_second": 254.54,
       "full_refresh_equal": true,
       "replay_events": 0,
       "failed_read_preserved": true,
@@ -1913,7 +1921,7 @@
       "incomplete_publication_rejected": true
     },
     "journal": {
-      "engine": "sql-witness 0.16.0",
+      "engine": "sql-witness 0.17.0",
       "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
       "scope": "local_synthetic",
       "orders": 3,
@@ -2006,7 +2014,7 @@
           "removed_queries": 0,
           "reused": 0,
           "schema_version": 1,
-          "elapsed_ms": 74.09
+          "elapsed_ms": 53.79
         },
         "unchanged": {
           "affected": 0,
@@ -2096,7 +2104,7 @@
           "removed_queries": 0,
           "reused": 4,
           "schema_version": 1,
-          "elapsed_ms": 47.11
+          "elapsed_ms": 40.51
         },
         "update": {
           "affected": 3,
@@ -2215,7 +2223,7 @@
           "removed_queries": 0,
           "reused": 1,
           "schema_version": 1,
-          "elapsed_ms": 54.99
+          "elapsed_ms": 55.89
         },
         "noop": {
           "affected": 0,
@@ -2307,7 +2315,7 @@
           "removed_queries": 0,
           "reused": 1,
           "schema_version": 1,
-          "elapsed_ms": 53.82
+          "elapsed_ms": 46.97
         },
         "label": {
           "affected": 1,
@@ -2408,7 +2416,7 @@
           "removed_queries": 0,
           "reused": 3,
           "schema_version": 1,
-          "elapsed_ms": 44.28
+          "elapsed_ms": 45.64
         }
       },
       "gap_rejected": true,
@@ -2470,7 +2478,7 @@
         "permutations": 1024,
         "seed": 2026
       },
-      "elapsed_ms": 4361.52
+      "elapsed_ms": 4138.7
     },
     "parallel_snapshot_equal": true,
     "stage_rows": 10005,
@@ -2484,7 +2492,7 @@
     "empty_type_check": true,
     "partial_output_rejected": true,
     "wal_load": {
-      "engine": "sql-witness 0.16.0",
+      "engine": "sql-witness 0.17.0",
       "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
       "scope": "local_synthetic",
       "writers": 8,
@@ -2493,9 +2501,9 @@
       "commits": 4000,
       "events": 64000,
       "rollbacks": 8,
-      "polls": 17,
-      "elapsed_ms": 8091.39,
-      "events_per_second": 7909.64,
+      "polls": 22,
+      "elapsed_ms": 2567.32,
+      "events_per_second": 24928.7,
       "full_refresh_equal": true,
       "replay_events": 0,
       "failed_read_preserved": true,

@@ -4,6 +4,7 @@ const put=(id,s)=>{$(id).textContent=s};
 const node=(tag,s)=>{const e=document.createElement(tag);e.textContent=s;return e};
 const number=n=>n.toLocaleString('tr-TR');
 const clock=ms=>new Date(ms).toLocaleTimeString('tr-TR');
+let liveMode=false, rangeRequest;
 let last, paused=false, notifications=false, rendered, selected;
 const status=(s,live=false)=>{put('connection',s);$('connection').classList.toggle('live',live)};
 const names={baseline:'Başlangıç',affected:'Etkilendi',reused:'Korundu',unchanged:'Sonuç aynı',redefined:'Yeniden tanımlandı'};
@@ -69,6 +70,8 @@ function render(d){
  const h=r.history;
  if(h){
   $('storage').hidden=false;
+  $('archive').hidden=!liveMode;
+  put('rules',r.active_rules?.length?'Etkin kurallar · '+r.active_rules.join(', '):'');
   put('history',number(h.stored)+' / '+number(h.keep)+' kayıtlı ölçüm');
   put('delivery',h.webhook?'Webhook · '+number(h.delivered)+' teslim · '+number(h.pending)+' bekleyen · '+number(h.retrying)+' tekrar denenecek':'Webhook kapalı');
  }
@@ -82,7 +85,7 @@ function render(d){
  if(!d.alerts.length)list.append(node('p','Henüz bildirim yok.'));
  for(const a of d.alerts){
   const item=document.createElement('button');item.className='alert';
-  const source=node('span',a.affected+' sorgu'+(a.changed_tables?.length?' · '+a.changed_tables.join(', '):''));
+  const source=node('span',(a.alarms?.length?a.alarms.join(', ')+' · ':'')+a.affected+' sorgu'+(a.changed_tables?.length?' · '+a.changed_tables.join(', '):''));
   source.className='source';
   item.setAttribute('aria-pressed',String(selected?.generation===a.generation));
   item.append(node('time',clock(a.time_ms)),node('strong',number(a.changed_cells)+' hücre değişti'),source);
@@ -131,11 +134,16 @@ function display(d){
  if(d.kind==='error'){status('Kaynak durdu');return;}
  if(d.kind==='retry'){status('Yeniden bağlanıyor');return;}
  const stale=Date.now()-d.latest.time_ms>Math.max(5000,3*d.interval_ms+d.latest.poll_ms);
- status(stale?'Ölçüm gecikti':'Canlı',!stale);
+ status(stale?'Ölçüm gecikti':d.latest.wal_deferred?'WAL bekleniyor':'Canlı',!stale);
  last=d;if(!paused)render(d);
 }
 $('source').onchange=()=>{
  last=selected=rendered=null;
+ rangeRequest?.abort();
+ $('archive').hidden=$('range-view').hidden=$('range-table').hidden=true;
+ $('range-rows').replaceChildren();
+ put('range-summary','');put('rules','');
+ $('open-range').setAttribute('aria-expanded','false');
  for(const id of ['plot','alerts','queries'])$(id).replaceChildren();
  for(const id of ['events','transactions','count','duration','lag','lsn','start','end','at','updated','history','delivery','summary'])put(id,'');
  delete $('alerts').dataset.count;
@@ -167,4 +175,51 @@ async function refresh(){
  }catch{status('Bağlantı kesildi');delay=2000}
  finally{setTimeout(refresh,delay)}
 }
+liveMode=true;
+$('prometheus').hidden=false;
+function dateInput(t){
+ const d=new Date(t);
+ return new Date(t-d.getTimezoneOffset()*60000).toISOString().slice(0,19);
+}
+function preset(hours){
+ const end=Math.floor(Date.now()/1000)*1000+1000;
+ $('range-from').value=dateInput(end-hours*3600000);
+ $('range-to').value=dateInput(end);
+}
+async function analyze(){
+ rangeRequest?.abort();
+ const request=new AbortController();
+ rangeRequest=request;
+ const from=new Date($('range-from').value).getTime(),to=new Date($('range-to').value).getTime();
+ $('range-table').hidden=true;
+ $('range-rows').replaceChildren();
+ if(!(from>=0&&to>from))return put('range-summary','Bitiş başlangıçtan sonra olmalı.');
+ put('range-summary','Geçmiş okunuyor…');
+ const source=fleet?$('source').value:'default';
+ try{
+  const res=await fetch('range/'+source+'/'+from+'/'+to,{cache:'no-store',signal:request.signal});
+  if(!res.ok)throw Error();
+  const d=await res.json();
+  if(request.signal.aborted)return;
+  const v=d.totals;
+  if(!v.samples)return put('range-summary','Seçilen aralıkta kayıtlı ölçüm yok.');
+  const stamp=ms=>new Date(ms).toLocaleString('tr-TR',{fractionalSecondDigits:3,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  put('range-summary',number(v.samples)+' ölçüm · '+number(v.events)+' WAL olayı · '+number(v.transactions)+' işlem · '+number(v.cells)+' hücre · '+number(v.alerts)+' bildirim · ortalama '+number(v.avg_poll_ms)+' ms · en yüksek WAL mesafesi '+number(v.max_wal_bytes)+' B. Kayıtlar '+stamp(d.first_ms)+' – '+stamp(d.last_ms)+'. Yalnızca ölçüm içeren dilimler gösterilir.');
+  for(const b of d.buckets){
+   const row=document.createElement('tr');
+   for(const value of [stamp(b.time_ms),b.samples,b.events,b.transactions,b.cells,b.alerts,b.max_poll_ms+' ms'])row.append(node('td',typeof value==='number'?number(value):value));
+   $('range-rows').append(row);
+  }
+  $('range-table').hidden=false;
+ }catch{if(!request.signal.aborted)put('range-summary','Geçmiş okunamadı. Bağlantıyı ve aralığı kontrol et.')}
+}
+$('open-range').onclick=()=>{
+ const show=$('range-view').hidden;
+ $('range-view').hidden=!show;
+ $('open-range').setAttribute('aria-expanded',String(show));
+ if(show){preset(1);analyze()}else rangeRequest?.abort();
+};
+$('range-form').onsubmit=e=>{e.preventDefault();analyze()};
+$('range-hour').onclick=()=>{preset(1);analyze()};
+$('range-day').onclick=()=>{preset(24);analyze()};
 refresh();

@@ -13,6 +13,11 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+#[path = "watch_analysis.rs"]
+mod analysis;
+#[path = "watch_rules.rs"]
+mod rules;
+pub(crate) use analysis::History;
 #[path = "dashboard.rs"]
 mod dashboard;
 #[path = "fleet.rs"]
@@ -22,7 +27,7 @@ mod store;
 pub(crate) use fleet::{Fleet, monitor};
 
 #[derive(clap::Args)]
-pub(super) struct Options {
+pub(super) struct WatchOptions {
     /// WAL değişikliklerini sürekli izle. Ayrılmış yuvanın onayı gerekir
     #[arg(long, requires = "ack_wal")]
     pub watch: bool,
@@ -50,6 +55,9 @@ pub(super) struct Options {
     /// Saklanacak son ölçüm sayısı (varsayılan 10000)
     #[arg(long,requires="history",value_parser=clap::value_parser!(u32).range(1..=10000000))]
     keep: Option<u32>,
+    /// Koşullu alarm kuralları (JSON), --min-cells yerine kullanılır
+    #[arg(long, requires = "history", conflicts_with = "min_cells")]
+    rules: Option<PathBuf>,
     /// HTTPS webhook adresini içeren ortam değişkeninin adı
     #[arg(long, requires = "history")]
     webhook_env: Option<String>,
@@ -58,7 +66,7 @@ pub(super) struct Options {
     #[arg(skip)]
     credentials: Option<(String, String)>,
 }
-impl Options {
+impl WatchOptions {
     pub(super) fn reader_env(&self) -> &str {
         self.credentials
             .as_ref()
@@ -180,6 +188,10 @@ fn poll(
         output["source"] = json!(name);
     }
     output["poll_ms"] = json!(started.elapsed().as_millis() as u64);
+    if let Some(db) = store {
+        db.decide(&mut output)?;
+    }
+    let kind = output["kind"].as_str().context("Ölçüm türü eksik")?;
     if kind == "impact" && o.live.alerts.is_some() {
         state.pending_alert = Some(output.clone());
     }
@@ -229,7 +241,7 @@ pub(super) fn run(
     let interval = options.interval_ms.unwrap_or(1000);
     let mut panel = options
         .dashboard
-        .map(|port| dashboard::Panel::start(port, interval))
+        .map(|port| dashboard::Panel::start(port, interval, options.history.clone()))
         .transpose()?
         .or(shared_panel);
     if let (Some(p), Some(db)) = (&mut panel, &store) {

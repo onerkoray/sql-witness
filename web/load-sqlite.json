@@ -1,5 +1,5 @@
 {
-  "engine": "sql-witness 0.16.0",
+  "engine": "sql-witness 0.17.0",
   "database": "SQLite",
   "platform": "Windows-11-10.0.26300-SP0",
   "logical_cpus": 16,
@@ -14,44 +14,44 @@
       "focus": 1,
       "candidates": 10,
       "serial_ms": [
-        134.87,
-        98.3,
-        89.71,
-        84.96,
-        78.22
+        55.85,
+        52.01,
+        53.75,
+        54.08,
+        58.46
       ],
-      "serial_median_ms": 89.71,
+      "serial_median_ms": 54.08,
       "parallel_ms": [
-        83.65,
-        85.79,
-        79.48,
-        78.43
+        54.09,
+        53.56,
+        59.98,
+        61.13
       ],
-      "parallel_median_ms": 81.56,
-      "parallel_max_ms": 85.79,
-      "throughput_per_second": 24.14
+      "parallel_median_ms": 57.03,
+      "parallel_max_ms": 61.13,
+      "throughput_per_second": 34.5
     },
     {
       "name": "grouped_window",
       "focus": 24999,
       "candidates": 8,
       "serial_ms": [
-        357.83,
-        395.68,
-        386.84,
-        404.01,
-        381.26
+        256.87,
+        331.09,
+        290.12,
+        299.14,
+        333.31
       ],
-      "serial_median_ms": 386.84,
+      "serial_median_ms": 299.14,
       "parallel_ms": [
-        410.36,
-        430.17,
-        288.56,
-        265.51
+        339.64,
+        360.44,
+        399.62,
+        398.37
       ],
-      "parallel_median_ms": 349.46,
-      "parallel_max_ms": 430.17,
-      "throughput_per_second": 5.71
+      "parallel_median_ms": 379.4,
+      "parallel_max_ms": 399.62,
+      "throughput_per_second": 5.26
     }
   ],
   "source_unchanged": true

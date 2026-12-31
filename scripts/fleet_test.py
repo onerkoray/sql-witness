@@ -107,6 +107,12 @@ def exercise(exe, folder, port, sales, catalog, auth):
                 assert len([v for ok, v in received if ok]) == 6
                 assert sample["sales"]["totals"]["events"] == 183
                 assert sample["catalog"]["totals"]["events"] == 35
+                with http.open(root+"metrics",timeout=5) as f:
+                    metrics=f.read().decode()
+                    assert f.headers.get_content_type()=="text/plain"
+                    for name,events in [("sales",183),("catalog",35)]:
+                        assert f'sql_witness_events_total{{source="{name}"}} {events}\n' in metrics
+                    assert "wal_sales" not in metrics and "secret-path" not in metrics
                 (ROOT / "target/fleet-recording.json").write_text(json.dumps(sample), encoding="utf8")
                 subprocess.run(["node", "scripts/fleet-test.mjs", root], cwd=ROOT, check=True, timeout=45)
             finally:
@@ -117,7 +123,21 @@ def exercise(exe, folder, port, sales, catalog, auth):
         assert query("SELECT delivered FROM metadata") == (6,)
         assert query("SELECT count(*) FROM outbox") == (0,)
         assert b"secret-path" not in (state / "sales.sqlite").read_bytes()
-        return dict(databases=2, webhook_delivered=6, retry_after_restart=True,
+        # Rule state is per source and survives one-shot process restarts.
+        (folder/"rules.json").write_text(json.dumps([dict(name="repeat",metric="events",
+             min=1,consecutive=2,cooldown_ms=60000)]),encoding="ascii")
+        configure(dict(second,rules="rules.json"))
+        for i in range(3):
+            catalog(f"UPDATE wal_tags SET label='test{i}' WHERE id=1")
+            row=run()["catalog"]
+            assert row["alert"] == (i==1)
+            assert row["active_rules"] == (["repeat"] if i else [])
+        cmd=[exe,"pg-history","--history",state/"catalog.sqlite","--from-ms",str(row["time_ms"])]
+        summary=json.loads(subprocess.check_output([*cmd,"--to-ms",str(row["time_ms"]+1)],env=env))
+        assert summary["totals"]["samples"]==1 and summary["totals"]["cells"]==1
+        invalid=subprocess.run([*cmd,"--to-ms",str(row["time_ms"])],env=env,capture_output=True)
+        assert invalid.returncode==2
+        return dict(databases=2, alarm_restart=True, history_range=True, metrics=True, webhook_delivered=6, retry_after_restart=True,
                     isolated_failure=True, history_limit=3, browser_widths=[1360, 390])
     finally:
         server.shutdown()

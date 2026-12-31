@@ -20,8 +20,8 @@
 
 | Aday | Kip başına koşu | Tek işçi | Dört işçi |
 |---|---:|---:|---:|
-| 100.000 | 3 | 7,47 sn | 4,38 sn |
-| 262.144 | 1 | 20,57 sn | 11,53 sn |
+| 100.000 | 3 | 12,03 sn | 5,46 sn |
+| 262.144 | 1 | 28,49 sn | 15,52 sn |
 
 Süreler programın başlatılması ve JSON çıktısının okunması dahil yerel sentetik testlerin medyanlarıdır. Üst sınır deneyi tek ölçümdür. PostgreSQL 16–19 için 8.192 adayda iki kipin veri kökeni çıktıları karşılaştırıldı. [Ham sonuçlar](parallel-validation.json) üretim ortamı kapasitesini göstermez.
 

@@ -102,8 +102,8 @@ const lineageDemo=(()=>{
    ?'python -B scripts/postgres_test.py ./target/release/sql-witness --pg-bin "$(pg_config --bindir)" --wide '+pool
    :'python -B scripts/parallel_test.py '+(latest[run]?'./target/release/sql-witness':'.\\sql-witness.exe')+' --size '+pool+' --repeats '+repeats;
   el('scan-steps').textContent=latest[run]
-   ?t('Build 0.16.0 with cargo build --release --locked. Run in Bash with Python 3.10+.', '0.16.0 kaynak kodunu cargo build --release --locked ile derle. Bash ve Python 3.10+ kullan.')+(run==='pg'?t(' Requires local PostgreSQL tools and OpenSSL. A temporary cluster is created.', ' Yerel PostgreSQL araçları ve OpenSSL gerekli. Geçici bir veritabanı kurulur.'):'')
-   :t('Extract the 0.16.0 source archive and place its Windows executable in the root. Run with PowerShell and Python 3.10+.',translations.scanSteps);
+   ?t('Build 0.17.0 with cargo build --release --locked. Run in Bash with Python 3.10+.', '0.17.0 kaynak kodunu cargo build --release --locked ile derle. Bash ve Python 3.10+ kullan.')+(run==='pg'?t(' Requires local PostgreSQL tools and OpenSSL. A temporary cluster is created.', ' Yerel PostgreSQL araçları ve OpenSSL gerekli. Geçici bir veritabanı kurulur.'):'')
+   :t('Extract the 0.17.0 source archive and place its Windows executable in the root. Run with PowerShell and Python 3.10+.',translations.scanSteps);
   el('timings').href=latest[run]?'impact-validation.json':'parallel-validation.json';
   const ratio=times[1]/times[4];
   document.querySelectorAll('[data-pool]').forEach(b=>{
@@ -120,7 +120,7 @@ const lineageDemo=(()=>{
   el('scan-summary').textContent=t(
    'From '+number(pool)+' candidates, SQL Witness selected '+retained+' records. One and four workers found the same '+minimum+'-record minimum within that selection.',
    number(pool)+' adaydan '+retained+' kayıt seçildi. Tek ve dört işçi, bu seçim içinde aynı '+minimum+' kayıtlık en küçük kümeyi buldu.');
-  el('scan-context').textContent='0.16.0'+' · '+engine+t(' · local synthetic data · ',' · yerel sentetik veri · ')+(repeats===1?t('one run each','kip başına tek koşu'):t('median of three runs each','kip başına üç koşunun medyanı'));
+  el('scan-context').textContent='0.17.0'+' · '+engine+t(' · local synthetic data · ',' · yerel sentetik veri · ')+(repeats===1?t('one run each','kip başına tek koşu'):t('median of three runs each','kip başına üç koşunun medyanı'));
  }
  function start(){
   column.replaceChildren();pair.replaceChildren();

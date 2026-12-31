@@ -5,12 +5,25 @@
 <span id="connection" role="status">Bağlanıyor</span><button id="notify">Bildirimleri aç</button><button id="theme" aria-label="Temayı değiştir">◐</button></nav></header>
 <main><div class="heading"><div><small>POSTGRESQL / WAL</small><h1>Canlı veri kökeni</h1></div>
 <div class="controls"><span id="updated"></span><button id="pause">Görünümü duraklat</button></div></div>
-<div id="storage" hidden><label id="picker" hidden>Veritabanı <select id="source"></select></label><span id="history"></span><span id="delivery"></span></div>
+<div id="storage" hidden><label id="picker" hidden>Veritabanı <select id="source"></select></label><span id="history"></span><span id="delivery"></span><span id="rules"></span></div>
 <section class="stats" aria-label="Oturum toplamları">
 <article>WAL olayı<b id="events">—</b><small>Oturum boyunca</small></article>
 <article>Tamamlanan işlem<b id="transactions">—</b><small>Oturum boyunca</small></article>
 <article>Etki bildirimi<b id="count">—</b><small>Oturum boyunca</small></article>
 <article>Ölçüm süresi<b id="duration">—</b><small>Son kontrol</small></article></section>
+<section class="box" id="archive" hidden>
+<div class="top"><h2>Ölçüm geçmişi</h2><button id="open-range" aria-expanded="false" aria-controls="range-view">Aralık seç</button></div>
+<div id="range-view" hidden>
+<form id="range-form">
+<label>Başlangıç<input type="datetime-local" id="range-from" step="1" required></label>
+<label>Bitiş hariç<input type="datetime-local" id="range-to" step="1" required></label>
+<button type="submit">Analiz et</button>
+<button type="button" id="range-hour">Son saat</button>
+<button type="button" id="range-day">Son 24 saat</button></form>
+<p id="range-summary" role="status"></p>
+<div id="range-scroll" tabindex="0" aria-label="Zaman dilimlerine göre geçmiş"><table id="range-table" hidden>
+<thead><tr><th>Dilim başlangıcı</th><th>Ölçüm</th><th>WAL olayı</th><th>İşlem</th><th>Hücre</th><th>Bildirim</th><th>En uzun ölçüm</th></tr></thead>
+<tbody id="range-rows"></tbody></table></div></div></section>
 <section class="box chart"><div class="top"><h2>Yazma ve sonuç değişimi</h2><small>Son 60 ölçüm</small></div>
 <div class="legend"><span>WAL olayı</span><span>Değişen hücre</span></div>
 <svg id="plot" role="img" aria-label="Ölçüm başına WAL olayı ve değişen hücre sayısı"></svg>
@@ -21,5 +34,5 @@
 <p id="summary">Ölçüm bekleniyor.</p><div id="queries"></div></section>
 <section class="box"><div class="top"><h2>Etki bildirimleri</h2><small>Son 25</small></div>
 <div id="alerts" aria-live="polite"></div></section></div>
-<p id="note">Yalnızca bu bilgisayarda · Görünümü duraklatmak WAL takibini durdurmaz.</p>
+<a id="prometheus" href="metrics" hidden>Prometheus metrikleri</a><p id="note">Yalnızca bu bilgisayarda · Görünümü duraklatmak WAL takibini durdurmaz.</p>
 </main></body></html>

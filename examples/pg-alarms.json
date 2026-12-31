@@ -1,0 +1,5 @@
+[
+  {"name":"large-impact","metric":"changed_cells","min":10,"cooldown_ms":30000},
+  {"name":"sustained-lag","metric":"wal_distance_bytes","min":10485760,"consecutive":3,"cooldown_ms":60000},
+  {"name":"write-spike","metric":"events","min":100,"window":20,"factor":3.0,"cooldown_ms":30000}
+]

@@ -1,3 +1,3 @@
-ba70f284b4131bf208466f146ad94ac576cd219471c03b01c365947f51565f62  SQL-Witness-0.16.0-Windows-x64.zip
-cad6f8404cf80ab512020f65eb726b14886c7ba607e1b260bdb24f51ac88e7b3  SQL-Witness-0.16.0-source.zip
-a8d6edf7b97bb90efbb671114aa591c4894a3b9ba8af02cc24b2feb9e09da613  SQL-Witness-0.16.0-site.zip
+b0a4a4ce7e6ea9a1fa964775c778dd6a338e25ec099282689077ad9ce4365ecf  SQL-Witness-0.17.0-Windows-x64.zip
+0b729d2cb818cbfbd71b623c47efdaebc330d93ac479cac68fb69ba2615becc9  SQL-Witness-0.17.0-source.zip
+5dc9765029bb23d358abe6b2fed9e8636bd0579a6b598324b690ecd16ae62cd9  SQL-Witness-0.17.0-site.zip

@@ -45,8 +45,11 @@ def check():
                 if name != "sql-witness.exe":
                     assert dist.read(name) == source.read(name), name
             assert dist.read("sql-witness.exe") == (root / "target/windows/release/sql-witness.exe").read_bytes()
+            soak = json.loads(dist.read("soak-validation.json"))
+            assert soak["history_equal"] and soak["executable_sha256"] == sha256(dist.read("sql-witness.exe")).hexdigest()
+            assert b"fetch(" not in dist.read("SQL-Witness-Watch.html")
             assert json.loads(dist.read("wal-validation.json")) == json.loads(site.read("web/impact-validation.json"))["wal"]
-            for example in ["pg-wal.sql", "pg-wal.json"]:
+            for example in ["pg-wal.sql", "pg-wal.json", "pg-monitor.json", "pg-alarms.json"]:
                 assert dist.read("examples/" + example)
             dist.extractall(d)
             folder = Path(d)
@@ -63,6 +66,8 @@ def check():
                 assert site.read("web/"+file) == dist.read(file)
             assert effects_test.sqlite(exe,publish=False,run_root=folder)["affected_cells"]==34
             assert subprocess.check_output([exe, "--version"], cwd=d).decode().strip() == "sql-witness " + version
+            for subcommand in ["pg-history","pg-track","pg-monitor"]:
+                subprocess.run([exe,subcommand,"--help"],check=True,cwd=d,stdout=subprocess.DEVNULL)
             with closing(sqlite3.connect(folder / "shop.sqlite")) as db:
                 db.executescript((folder / "examples/orders.sql").read_text(encoding="utf-8"))
             cmd = [exe, "check", "--db", "shop.sqlite", "--before", "examples/ordered-before.sql",

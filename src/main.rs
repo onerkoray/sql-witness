@@ -79,6 +79,8 @@ enum Command {
     Track(audit::track::Options),
     /// PostgreSQL günlüğü veya WAL ile sorguları izle, sürekli takip için --watch kullan
     PgTrack(Box<audit::track::journal::Options>),
+    /// Kalıcı PostgreSQL izleme ölçümlerini zaman aralığına göre özetle
+    PgHistory(audit::track::journal::watch::History),
     /// Birden fazla PostgreSQL veritabanını tek yerel panelde izle
     PgMonitor(audit::track::journal::watch::Fleet),
     /// PostgreSQL üzerinde iki sorguyu tek salt okunur anlık görüntüde çalıştır
@@ -245,7 +247,8 @@ fn evaluate(args: &Args) -> Result<Report> {
         "--ordered yalnızca --probe içermeyen check ile kullanılabilir"
     );
     let (db, before, after) = match &args.command {
-        Command::PgMonitor(_)
+        Command::PgHistory(_)
+        | Command::PgMonitor(_)
         | Command::PgTrack(_)
         | Command::Track(_)
         | Command::Audit(_)
@@ -321,6 +324,9 @@ fn evaluate(args: &Args) -> Result<Report> {
     Ok(report)
 }
 fn run(args: Args) -> Result<ExitCode> {
+    if let Command::PgHistory(o) = &args.command {
+        return o.run();
+    }
     if let Command::PgMonitor(o) = &args.command {
         return audit::track::journal::watch::monitor(&args, o);
     }

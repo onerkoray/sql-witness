@@ -821,7 +821,7 @@ dependencies = [
 
 [[package]]
 name = "sql-witness"
-version = "0.17.0-dev.2"
+version = "0.17.0"
 dependencies = [
  "anyhow",
  "base64",

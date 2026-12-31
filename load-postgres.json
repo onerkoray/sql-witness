@@ -1,5 +1,5 @@
 {
-  "engine": "sql-witness 0.16.0",
+  "engine": "sql-witness 0.17.0",
   "database": "PostgreSQL 19.0",
   "platform": "Windows-11-10.0.26300-SP0",
   "logical_cpus": 16,
@@ -14,44 +14,44 @@
       "focus": 1,
       "candidates": 10,
       "serial_ms": [
-        113.48,
-        109.47,
-        101.97,
-        105.97,
-        110.67
+        108.54,
+        110.44,
+        133.12,
+        159.41,
+        120.77
       ],
-      "serial_median_ms": 109.47,
+      "serial_median_ms": 120.77,
       "parallel_ms": [
-        124.43,
-        123.93,
-        153.93,
-        148.95
+        133.73,
+        136.14,
+        130.66,
+        134.76
       ],
-      "parallel_median_ms": 136.69,
-      "parallel_max_ms": 153.93,
-      "throughput_per_second": 14.33
+      "parallel_median_ms": 134.25,
+      "parallel_max_ms": 136.14,
+      "throughput_per_second": 14.71
     },
     {
       "name": "grouped_window",
       "focus": 24999,
       "candidates": 8,
       "serial_ms": [
-        612.26,
-        541.64,
-        584.03,
-        575.15,
-        587.63
+        557.07,
+        653.05,
+        513.82,
+        642.9,
+        625.82
       ],
-      "serial_median_ms": 584.03,
+      "serial_median_ms": 625.82,
       "parallel_ms": [
-        617.52,
-        630.49,
-        644.21,
-        600.94
+        636.93,
+        631.91,
+        662.15,
+        667.48
       ],
-      "parallel_median_ms": 624.0,
-      "parallel_max_ms": 644.21,
-      "throughput_per_second": 3.17
+      "parallel_median_ms": 649.54,
+      "parallel_max_ms": 667.48,
+      "throughput_per_second": 3.06
     }
   ],
   "source_unchanged": true

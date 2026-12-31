@@ -1,0 +1,22 @@
+{
+  "engine": "sql-witness 0.17.0",
+  "server": "PostgreSQL 19.0",
+  "scope": "local_synthetic",
+  "writers": 8,
+  "interval_ms": 200,
+  "duration_s": 904.91,
+  "commits": 34200,
+  "events": 547200,
+  "rollbacks": 1368,
+  "polls": 3796,
+  "alerts": 781,
+  "scrapes": 190,
+  "forced_disconnects": 3,
+  "retries": 3,
+  "replay_events": 0,
+  "history_equal": true,
+  "full_refresh_equal": true,
+  "poll_p95_ms": 56,
+  "poll_max_ms": 276,
+  "executable_sha256": "01882d23d113e310f1917b89ff47a09bd70d513e76f2ca7b52204ede7ad57b50"
+}

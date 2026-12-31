@@ -37,7 +37,12 @@ try{
   await page.waitForTimeout(1050);
   assert.equal(await page.textContent('#updated'),stamp);
   await page.click('#pause');
-  await page.waitForFunction(old=>document.querySelector('#updated').textContent!==old,stamp);
+  try{
+   await page.waitForFunction(old=>document.querySelector('#updated').textContent!==old,stamp);
+  }catch(error){
+   console.error({width,errors,stamp,status:await page.textContent('#connection'),paused:await page.getAttribute('#pause','aria-pressed')});
+   throw error;
+  }
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.screenshot({path:'target/watch-'+width+'.png',fullPage:true});
   await page.click('#theme');

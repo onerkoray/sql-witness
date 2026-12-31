@@ -14,6 +14,7 @@ pub(super) struct Offset {
 }
 pub(super) struct Batch {
     pub lag_bytes: u64,
+    pub deferred: bool,
     pub head: Cursor,
     pub events: i64,
     pub changed: Set<u32>,
@@ -199,7 +200,7 @@ impl<'a> Scan<'a> {
 const PEEK: &str = "SELECT CASE get_byte(data,0)
     WHEN 84 THEN data WHEN 66 THEN substr(data,1,21) WHEN 67 THEN substr(data,1,26)
     ELSE substr(data,1,5) END FROM pg_logical_slot_peek_binary_changes(
-    $1::text::name,$2::text::pg_lsn,NULL,'proto_version','1','publication_names',$3::text)
+    $1::text::name,$2::text::pg_lsn,$4::int,'proto_version','1','publication_names',$3::text)
     WITH ORDINALITY ORDER BY ordinality";
 const SERVER: &str = "SELECT (SELECT oid FROM pg_database WHERE datname=current_database()),pg_postmaster_start_time()::text,inet_server_addr()::text";
 pub(super) fn read(
@@ -233,12 +234,23 @@ pub(super) fn read(
     // Insert LSN can remain ahead of flush indefinitely on a quiet system
     // (non-commit records). For a continuous reader, inspect the durable
     // prefix now and revisit newly flushed commits on the next poll.
-    let horizon = if o.live.watch {
-        "SELECT pg_current_wal_flush_lsn()::text"
+    let (fence, partial): (String, bool) = if o.live.watch {
+        // A flush at a WAL page boundary can stop inside a record. In this
+        // case read_local_xlog_page can wait for another write on a quiet DB.
+        let row = tx.query_one(
+            "SELECT f::text, f < pg_current_wal_insert_lsn()
+            AND mod(pg_wal_lsn_diff(f,'0/0'), current_setting('wal_block_size')::numeric)=0
+            FROM (SELECT pg_current_wal_flush_lsn() f OFFSET 0) h",
+            &[],
+        )?;
+        (row.try_get(0)?, row.try_get(1)?)
     } else {
-        "SELECT pg_current_wal_insert_lsn()::text"
+        (
+            tx.query_one("SELECT pg_current_wal_insert_lsn()::text", &[])?
+                .try_get(0)?,
+            false,
+        )
     };
-    let fence: String = tx.query_one(horizon, &[])?.try_get(0)?;
     let server = |r: postgres::Row| -> Result<(u32, String, String)> {
         Ok((r.try_get(0)?, r.try_get(1)?, r.try_get(2)?))
     };
@@ -296,11 +308,42 @@ pub(super) fn read(
         std::thread::sleep(Duration::from_millis(10));
     }
     let mut scan = Scan::new(snapshot, old, start);
-    {
-        let params: [&(dyn postgres::types::ToSql + Sync); 3] = [&slot, &fence, &name];
-        let mut rows = db.query_raw(PEEK, params).context("WAL çözülemedi")?;
-        while let Some(row) = rows.next()? {
-            scan.frame(row.try_get(0)?)?;
+    let mut deferred = false;
+    let caught_up = base == start && old.is_some_and(|offset| offset.seen.is_empty());
+    if !caught_up || start < parse_lsn(&fence)? {
+        // Stop at the first complete transaction on a partial page. A timed
+        // out probe must never acknowledge a prefix or discard a saved gap.
+        let probe = partial && caught_up && s.timeout_ms > 1500;
+        let limit = probe.then_some(1i32);
+        if probe {
+            db.batch_execute("SET statement_timeout=1500")?;
+        }
+        let began = Instant::now();
+        let read = (|| -> Result<()> {
+            let params: [&(dyn postgres::types::ToSql + Sync); 4] = [&slot, &fence, &name, &limit];
+            let mut rows = db.query_raw(PEEK, params).context("WAL çözülemedi")?;
+            while let Some(row) = rows.next()? {
+                scan.frame(row.try_get(0)?)?;
+            }
+            Ok(())
+        })();
+        if probe {
+            db.batch_execute(&format!("SET statement_timeout={}", s.timeout_ms))?;
+        }
+        if let Err(error) = read {
+            let cancelled = error
+                .downcast_ref::<postgres::Error>()
+                .and_then(|e| e.code())
+                == Some(&postgres::error::SqlState::QUERY_CANCELED);
+            if !probe
+                || !cancelled
+                || began.elapsed() < Duration::from_millis(1400)
+                || scan.pending.is_some()
+                || scan.last != 0
+            {
+                return Err(error);
+            }
+            deferred = true;
         }
     }
     ensure!(
@@ -319,6 +362,7 @@ pub(super) fn read(
         seen: scan.seen,
     };
     Ok(Batch {
+        deferred,
         lag_bytes: parse_lsn(&fence)?.saturating_sub(base),
         head: Cursor {
             identity,

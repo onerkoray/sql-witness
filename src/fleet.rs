@@ -1,7 +1,7 @@
 //! Run one independent reader/decoder pair per database. Only the read-only
 //! HTTP snapshot is shared. No worker modifies process environment variables.
 use super::{
-    Args, Checkpoint, Context, ExitCode, Json, Options, PathBuf, PgOptions, Result, dashboard,
+    Args, Checkpoint, Context, ExitCode, Json, PathBuf, PgOptions, Result, WatchOptions, dashboard,
     emit, ensure, fs, json, now, thread,
 };
 use crate::pg;
@@ -57,6 +57,7 @@ struct Source {
     password_env: String,
     wal_password_env: String,
     webhook_env: Option<String>,
+    rules: Option<PathBuf>,
 }
 
 impl Fleet {
@@ -99,6 +100,10 @@ impl Fleet {
                     "Kaynak {name} için parola ortam değişkeni eksik"
                 );
             }
+            ensure!(
+                row.rules.is_none() || self.min_cells == 1,
+                "Kurallarla --min-cells birlikte kullanılamaz"
+            );
             let manifest = base.join(row.manifest);
             let _: super::super::Manifest = serde_json::from_slice(&fs::read(&manifest)?)?;
             jobs.push(PgOptions {
@@ -116,7 +121,7 @@ impl Fleet {
                 publication: Some(row.publication),
                 wal_user: Some(row.wal_user),
                 ack_wal: true,
-                live: Options {
+                live: WatchOptions {
                     watch: true,
                     source: Some(name.clone()),
                     dashboard: None,
@@ -127,6 +132,7 @@ impl Fleet {
                     retries: Some(self.retries),
                     history: Some(self.state_dir.join(format!("{name}.sqlite"))),
                     webhook_env: row.webhook_env,
+                    rules: row.rules.map(|p| base.join(p)),
                     credentials: Some((row.password_env, row.wal_password_env)),
                     alerts: self.alerts.as_ref().map(|d| d.join(name)),
                 },
@@ -140,9 +146,13 @@ pub(crate) fn monitor(args: &Args, cfg: &Fleet) -> Result<ExitCode> {
     let jobs = cfg.sources()?;
     fs::create_dir_all(&cfg.state_dir)?;
     let names: Vec<_> = jobs.iter().filter_map(|o| o.live.source.clone()).collect();
+    let histories = jobs
+        .iter()
+        .filter_map(|o| Some((o.live.source.clone()?, o.live.history.clone()?)))
+        .collect();
     let mut panels = cfg
         .dashboard
-        .map(|port| dashboard::Panel::fleet(port, cfg.interval_ms, &names))
+        .map(|port| dashboard::Panel::fleet(port, cfg.interval_ms, &names, histories))
         .transpose()?
         .unwrap_or_default();
     let failed = thread::scope(|scope| {

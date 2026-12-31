@@ -1,0 +1,8 @@
+{
+  "engine": "sql-witness 0.17.0",
+  "scope": "generated_history",
+  "samples": 86400,
+  "buckets": 24,
+  "elapsed_ms": 244.59,
+  "independent_sums_equal": true
+}

@@ -13,8 +13,16 @@ export async function checkGraph(page,width,offline=false){
  assert.equal(await page.locator('#trace-lines path').count(),5);
  if(offline)await page.screenshot({path:'target/front-'+width+'.png'});
  await page.click('#monitor-jump');
+ assert.equal(await page.getAttribute('#monitor-guide','href'),'https://github.com/'+repo+'/blob/'+binaryTag+'/CANLI-IZLEME.md');
  assert.match(await page.textContent('#monitor-summary'),/96 WAL .*17/);
+ assert.match(await page.textContent('#monitor-result'),/4 tanesi/);
+ await page.locator('#monitor-limit').press('End');
+ assert.match(await page.textContent('#monitor-result'),/0 tanesi/);
+ await page.locator('#monitor-limit').press('Home');
+ assert.match(await page.textContent('#monitor-result'),/6 tanesi/);
+ await page.locator('#monitor-limit').evaluate(e=>{e.value=10;e.dispatchEvent(new Event('input'))});
  await page.click('#monitor-catalog');
+ assert.match(await page.textContent('#monitor-result'),/1 tanesi/);
  await page.click('#monitor-bars button:last-child');
  assert.equal(await page.textContent('#monitor-q2'),'11 hücre');
  assert.match(await page.textContent('#monitor-outcome'),/kapalı/);

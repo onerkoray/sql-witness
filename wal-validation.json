@@ -1,5 +1,5 @@
 {
-  "engine": "sql-witness 0.16.0",
+  "engine": "sql-witness 0.17.0",
   "server": "PostgreSQL 19.0",
   "scope": "local_synthetic",
   "writers": 8,
@@ -9,8 +9,8 @@
   "events": 64000,
   "rollbacks": 8,
   "polls": 4,
-  "elapsed_ms": 7686.75,
-  "events_per_second": 8326.01,
+  "elapsed_ms": 7233.02,
+  "events_per_second": 8848.31,
   "full_refresh_equal": true,
   "replay_events": 0,
   "failed_read_preserved": true,

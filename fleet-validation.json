@@ -1,8 +1,11 @@
 [
   {
-    "engine": "sql-witness 0.17.0-dev.2",
+    "engine": "sql-witness 0.17.0",
     "server": "PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)",
     "databases": 2,
+    "alarm_restart": true,
+    "history_range": true,
+    "metrics": true,
     "webhook_delivered": 6,
     "retry_after_restart": true,
     "isolated_failure": true,
@@ -13,9 +16,12 @@
     ]
   },
   {
-    "engine": "sql-witness 0.17.0-dev.2",
+    "engine": "sql-witness 0.17.0",
     "server": "PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1)",
     "databases": 2,
+    "alarm_restart": true,
+    "history_range": true,
+    "metrics": true,
     "webhook_delivered": 6,
     "retry_after_restart": true,
     "isolated_failure": true,
@@ -26,9 +32,12 @@
     ]
   },
   {
-    "engine": "sql-witness 0.17.0-dev.2",
+    "engine": "sql-witness 0.17.0",
     "server": "PostgreSQL 18.7 (Debian 18.7-1.pgdg12+5)",
     "databases": 2,
+    "alarm_restart": true,
+    "history_range": true,
+    "metrics": true,
     "webhook_delivered": 6,
     "retry_after_restart": true,
     "isolated_failure": true,
@@ -39,9 +48,12 @@
     ]
   },
   {
-    "engine": "sql-witness 0.17.0-dev.2",
+    "engine": "sql-witness 0.17.0",
     "server": "PostgreSQL 19.0",
     "databases": 2,
+    "alarm_restart": true,
+    "history_range": true,
+    "metrics": true,
     "webhook_delivered": 6,
     "retry_after_restart": true,
     "isolated_failure": true,

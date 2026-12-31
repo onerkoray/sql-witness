@@ -1,7 +1,7 @@
 // PostgreSQL · local two-database fixture · impact samples in capture order
 const monitorData={
  "sales": {
-  "stored": 21,
+  "stored": 20,
   "delivered": 6,
   "changes": [
    {

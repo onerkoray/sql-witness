@@ -17,6 +17,19 @@ try{
    await page.selectOption('#source',source);
    await page.waitForFunction(value=>document.querySelector('#events').textContent===value,events);
    assert.match(await page.innerText('#history'),/100/);
+   if(!offline){
+    await page.click('#open-range');
+    await page.waitForSelector('#range-table:not([hidden])');
+    assert.match(await page.innerText('#range-summary'),source==='sales'?/191 WAL/:/36 WAL/);
+    if(source==='catalog')await page.locator('#archive').screenshot({path:'target/range-'+width+'.png'});
+    await page.click('#range-day');
+    await page.waitForSelector('#range-table:not([hidden])');
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.fill('#range-to','2001-01-01T00:00');
+    await page.click('#range-form button[type=submit]');
+    assert.match(await page.innerText('#range-summary'),/sonra olmalı/);
+    await page.click('#open-range');
+   }
    assert.match(await page.innerText('#delivery'),source==='sales'?/6 teslim/:/kapalı/);
    assert.equal(await page.locator('.alert').count(),count);
    await page.locator('.alert').last().click();
