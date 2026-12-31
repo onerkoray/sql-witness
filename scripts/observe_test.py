@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sqlite3
+from contextlib import closing
 from threading import Thread
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +18,22 @@ def exercise(admin, base, auth, folder, previous=None, ui=False):
     except ImportError:
         Parse = None
     requests = []
+    retried = set()
+    reject_tags = False
+
+    def count_events(span):
+        return int(next(a["value"]["intValue"] for a in span["attributes"] if a["key"]=="sqlwitness.events"))
+
+    def verify_queue(reports, dropped):
+        # Other legitimate signals (e.g. a slow poll on a busy runner) may
+        # generate their own traces. Verify each committed poll independently.
+        expected = [r["time_ms"] for r in reports if r["kind"] != "idle" and not r["wal_deferred"]]
+        unique = {entry["traceId"]: entry for entry in requests}
+        assert sorted(int(s["endTimeUnixNano"])//1_000_000 for s in unique.values()) == sorted(expected)
+        assert len(requests) == len(unique) + len(retried)
+        with closing(sqlite3.connect(history)) as db:
+            status = db.execute("SELECT sent,dropped,(SELECT count(*) FROM trace_queue) FROM trace_stats").fetchone()
+        assert status == (len(expected)-dropped, dropped, 0), (status, len(expected), dropped)
 
     class Receiver(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -42,10 +60,13 @@ def exercise(admin, base, auth, folder, previous=None, ui=False):
             assert re.fullmatch("[0-9a-f]{16}", span["spanId"])
             assert int(span["startTimeUnixNano"]) <= int(span["endTimeUnixNano"])
             requests.append(span)
-            self.send_response(503 if len(requests) == 2 else 200)
+            retry = count_events(span)==96 and span["traceId"] not in retried
+            if retry:
+                retried.add(span["traceId"])
+            self.send_response(503 if retry else 200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(b'{"partialSuccess":{"rejectedSpans":"1"}}' if len(requests) == 4 else b'{}')
+            self.wfile.write(b'{"partialSuccess":{"rejectedSpans":"1"}}' if reject_tags and count_events(span)==1 else b'{}')
 
     history = folder / "observe.sqlite"
     server = ThreadingHTTPServer(("127.0.0.1", 0), Receiver)
@@ -75,7 +96,7 @@ def exercise(admin, base, auth, folder, previous=None, ui=False):
             admin("UPDATE wal_tags SET label='seed'")
         warm = run(*flags, "16")
         assert warm[-1]["anomaly"]["samples"] >= 12
-        assert warm[-1]["history"]["otlp"]["sent"] == 1
+        verify_queue(warm, 0)
         admin("UPDATE wal_sales SET amount=amount+1 WHERE id<=96")
         burst, = run(*flags, "1")
         assert burst["alert"] and burst["alarms"] == [] and burst["changed_cells"] == 17
@@ -88,9 +109,10 @@ def exercise(admin, base, auth, folder, previous=None, ui=False):
         assert "totals" in why["summary"]
         run(*flags, "1", code=2, override=dict(env, SW_TRACE=env["SW_TRACE"]+"-other"))
         settled = run(*flags, "18")
-        assert settled[-1]["history"]["otlp"] == dict(pending=0, sent=2, dropped=0)
-        assert len(requests) == 3 and requests[1] == requests[2]
-        events = [e["name"] for e in requests[1]["events"]]
+        verify_queue([*warm, burst, *settled], 0)
+        attempts = [s for s in requests if count_events(s)==96]
+        assert len(attempts)==2 and attempts[0]==attempts[1]
+        events = [e["name"] for e in attempts[0]["events"]]
         assert events.count("sqlwitness.query") == 3 and events.count("sqlwitness.anomaly") >= 2
         t = burst["time_ms"]
         lookup((seed if previous else warm[0])["time_ms"] - 1, code=2)
@@ -109,13 +131,15 @@ def exercise(admin, base, auth, folder, previous=None, ui=False):
         lookup(t, "--compare-ms", str(t), code=2)
         lookup(t, "--compare-ms", str(t-1), "--counts-only", code=2)
         assert lookup(t, "--compare-ms", str(t-1))[0]["changes"]["added"]["edges"] == []
+        reject_tags = True
         admin("UPDATE wal_tags SET label='beta'")
         final = run(*flags, "4")
-        assert final[-1]["history"]["otlp"]["dropped"] == 1 and len(requests) == 4
+        verify_queue([*warm, burst, *settled, *final], 1)
         assert lookup(t)[0]["changed_cells"] == 17
         summary, = run(base[0], "pg-history", "--history", history, "--from-ms", str(t),
                        "--to-ms", str(settled[-1]["time_ms"]+1), "--bucket-ms", "60000")
-        assert summary["buckets"][0]["inspect_ms"] == t
+        latest_alert = max(r["time_ms"] for r in [burst, *settled] if r["alert"])
+        assert summary["buckets"][0]["inspect_ms"] == latest_alert
         # Two real manifest revisions over the same underlying sales.
         alternate = folder / "revised.json"
         original = json.loads((ROOT/"examples/pg-wal.json").read_text(encoding="utf8"))
@@ -154,12 +178,13 @@ def exercise(admin, base, auth, folder, previous=None, ui=False):
         # Keep only synthetic measurements for the optional offline walkthrough.
         if not previous:
             reports = [*warm, burst]
-            capture = dict(kind=burst["kind"], latest=burst, last_change=burst, alerts=[burst],
+            capture = dict(kind=burst["kind"], latest=burst, last_change=burst,
+                           alerts=[r for r in reversed(reports) if r["alert"]],
                            interval_ms=100, samples=[dict(time_ms=r["time_ms"], events=r["events"],
                            cells=r["changed_cells"]) for r in reports],
                            totals=dict(events=sum(r["events"] for r in reports),
                                        cells=sum(r["changed_cells"] for r in reports),
-                                       transactions=sum(r["transactions"] for r in reports), alerts=1))
+                                       transactions=sum(r["transactions"] for r in reports), alerts=sum(r["alert"] for r in reports)))
             (ROOT / "target").mkdir(exist_ok=True)
             (ROOT / "target/diff-recording.json").write_text(json.dumps(diff1), encoding="utf8")
             (ROOT / "target/comparison-recording.json").write_text(

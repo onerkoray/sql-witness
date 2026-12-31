@@ -15,7 +15,19 @@ try{
   await page.waitForSelector('#connection.live');
   await page.click('#open-range');
   await page.waitForSelector('#range-table:not([hidden])');
-  const fill=(key,t)=>page.fill(key,new Date(Number(t)).toISOString().slice(0,23));
+  // datetime-local drops trailing fractional zeroes and optional zero seconds.
+  // Playwright compares the input string with the browser's normalized value.
+  const fill=async(key,t)=>{
+   const text=await page.evaluate(ms=>{
+    const input=document.createElement('input');
+    input.type='datetime-local';
+    input.valueAsNumber=ms;
+    return input.value;
+   },Number(t));
+   await page.fill(key,text);
+   assert.equal(await page.locator(key).evaluate(input=>input.valueAsNumber),Number(t));
+  };
+  for(const ms of [1798709901360,1798709901000,1798709880000])await fill('#asof',ms);
   await fill('#compare-at',start);
   await fill('#asof',middle);
   await page.click('#compare-run');
